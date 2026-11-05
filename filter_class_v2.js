@@ -1,12 +1,30 @@
 class Biquad {
-    constructor() { //fsを入力にしてもいい
+    constructor() {
+    // constructor(type, fc, Q=1/Math.sqrt(2), gain = 1, fs = 48000) {
+        // this.fs = fs;
         this.fs = 48000;
         this.input_signal1 = 0;
         this.input_signal2 = 0;
         this.output_signal1 = 0;
         this.output_signal2 = 0;
 
-        this.set_zcoef_directly(0, 0, 0, 0, 0, 0);
+        // switch (type) {
+        //     case 'LPF':
+        //         this.setLPF(fc, Q);
+        //         break;
+        //     case 'HPF':
+        //         this.setHPF(fc, Q);
+        //         break;
+        //     case 'PF':
+        //         this.setPF(fc, Q, gain);
+        //         break;
+        //     case 'LSF':
+        //         this.setLSF(fc, Q, gain);
+        //         break;
+        //     case 'HSF':
+        //         this.setHSF(fc, Q, gain);
+        //         break;
+        // }
     }
 
     set_zcoef_directly(b0, b1, b2, a0, a1, a2) {
@@ -38,7 +56,7 @@ class Biquad {
         this.set_zcoef_directly(b0, b1, b2, a0, a1, a2);
     }
 
-    set_LPF(fc, Q) {
+    setLPF(fc, Q) {
         // H(s) = 1 / (s^2 + s/Q + 1)
         this.set_zcoef_from_scoef(1, 0, 0, 1, 1/Q, 1, fc);
     }
@@ -72,8 +90,8 @@ class Biquad {
             this.b0 * input_signal +
             this.b1 * this.input_signal1 +
             this.b2 * this.input_signal2 -
-            this.a1 * this.input_signal1 -
-            this.a2 * this.input_signal2;
+            this.a1 * this.output_signal1 -
+            this.a2 * this.output_signal2;
 
         this.input_signal2 = this.input_signal1;
         this.input_signal1 = input_signal;
@@ -89,49 +107,25 @@ return (() => {
     const fs = 48000;
 
     // フィルタの生成
+    // const low = new Biquad(type='LPF', fc=1000*, Q=1/Math.sqrt(2));
+    // const peak = new Biquad(type='PF', fc=2000, Q=10, gain=2);
     const low = new Biquad();
-    const mid = new Biquad();
-    const high = new Biquad();
+    const peak = new Biquad();
 
-    // フィルタの設定
-    low.setLPF(fs, 1000, 1 / Math.sqrt(2));
-    mid.setPF(fs, 1500, 1, 6);
-    high.setHPF(fs, 100, 1 / Math.sqrt(2));
+    // // フィルタの設定
+    // peak.setPF(1500, 1, 6);
 
     // サンプルごとの処理
     return t => {
-        let x = Math.sin(2 * Math.PI * 440 * t);
+        // let signal = Math.sin(2 * Math.PI * 440 * t);
+	     // low.setLPF(1000+300*sin(2*PI*t), 1 / Math.sqrt(2));
+	    peak.setPF(1500+300*sin(2*PI*t), 5, 20);
+        let signal = random()*2-1;
+        signal *= 0.3;
 
-        x = low.run(x);
-        x = mid.run(x);
-        x = high.run(x);
+        // signal = low.run(signal);
+        signal = peak.run(signal);
 
-        return x;
-    };
-})();
-
-
-return (() => {
-    const fs = 8000;
-
-    // フィルタの生成
-    const low = new Biquad();
-    const mid = new Biquad();
-    const high = new Biquad();
-
-    // フィルタの設定
-    low.setLowpass(fs, 1000, 1 / Math.sqrt(2));
-    mid.setPeaking(fs, 1500, 1, 6);
-    high.setHighpass(fs, 100, 1 / Math.sqrt(2));
-
-    // サンプルごとの処理
-    return t => {
-        let x = Math.sin(2 * Math.PI * 440 * t);
-
-        x = low.process(x);
-        x = mid.process(x);
-        x = high.process(x);
-
-        return x;
+        return signal;
     };
 })();
