@@ -1,41 +1,11 @@
 class Biquad {
-    constructor() {
-    // constructor(type, fc, Q=1/Math.sqrt(2), gain = 1, fs = 48000) {
-        // this.fs = fs;
-        this.fs = 48000;
-        this.input_signal1 = 0;
-        this.input_signal2 = 0;
-        this.output_signal1 = 0;
-        this.output_signal2 = 0;
-
-        // switch (type) {
-        //     case 'LPF':
-        //         this.setLPF(fc, Q);
-        //         break;
-        //     case 'HPF':
-        //         this.setHPF(fc, Q);
-        //         break;
-        //     case 'PF':
-        //         this.setPF(fc, Q, gain);
-        //         break;
-        //     case 'LSF':
-        //         this.setLSF(fc, Q, gain);
-        //         break;
-        //     case 'HSF':
-        //         this.setHSF(fc, Q, gain);
-        //         break;
-        // }
+    constructor(fs = 48000) {
+        this.fs = fs;
+        this.input = [0, 0]; // t-1, t-2
+        this.output = [0, 0]; // t-1, t-2
     }
 
-    set_zcoef_directly(b0, b1, b2, a0, a1, a2) {
-        this.b0 = b0 / a0;
-        this.b1 = b1 / a0;
-        this.b2 = b2 / a0;
-        this.a1 = a1 / a0;
-        this.a2 = a2 / a0;
-    }
-
-    set_zcoef_from_scoef(bs0, bs1, bs2, as0, as1, as2, fc) {
+    set_coef_from_analog(bs0, bs1, bs2, as0, as1, as2, fc) {
         const w0 = 2 * Math.PI * fc / this.fs;
         const c = Math.cos(w0);
         const s = Math.sin(w0);
@@ -53,52 +23,57 @@ class Biquad {
         const [b0, b1, b2] = transform(bs0, bs1, bs2);
         const [a0, a1, a2] = transform(as0, as1, as2);
 
-        this.set_zcoef_directly(b0, b1, b2, a0, a1, a2);
-    }
+        this.b0 = b0 / a0;
+        this.b1 = b1 / a0;
+        this.b2 = b2 / a0;
+        this.a1 = a1 / a0;
+        this.a2 = a2 / a0;
+        }
 
     setLPF(fc, Q) {
         // H(s) = 1 / (s^2 + s/Q + 1)
-        this.set_zcoef_from_scoef(1, 0, 0, 1, 1/Q, 1, fc);
+        this.set_coef_from_analog(1, 0, 0, 1, 1/Q, 1, fc);
     }
 
     setHPF(fc, Q) {
         // H(s) = s^2 / (s^2 + s/Q + 1)
-        this.set_zcoef_from_scoef(0, 0, 1, 1, 1/Q, 1, fc);
+        this.set_coef_from_analog(0, 0, 1, 1, 1/Q, 1, fc);
     }
 
     setPF(fc, Q, gain) {
         // H(s) = (s^2 + (A/Q)*s + 1) / (s^2 + s/(A*Q) + 1)
         const A = Math.pow(10, gain / 40);
-        this.set_zcoef_from_scoef(1, A/Q, 1, 1, 1/(A*Q), 1, fc);
+        this.set_coef_from_analog(1, A/Q, 1, 1, 1/(A*Q), 1, fc);
     }
 
     setLSF(fc, Q, gain) {
         // H(s) = (s^2 + (sqrt(A)/Q)*s + A) / (s^2 + s/(sqrt(A)*Q) + 1/A)
         const A = Math.pow(10, gain / 40);
-        this.set_zcoef_from_scoef(A, Math.sqrt(A)/Q, 1, 1/A, 1/(Math.sqrt(A)*Q), 1, fc);
+        this.set_coef_from_analog(A, Math.sqrt(A)/Q, 1, 1/A, 1/(Math.sqrt(A)*Q), 1, fc);
     }
 
     setHSF(fc, Q, gain) {
         // H(s) = (A*s^2 + (sqrt(A)/Q)*s + 1) / ((1/A)*s^2 + s/(sqrt(A)*Q) + 1)
         const A = Math.pow(10, gain / 40);
-        this.set_zcoef_from_scoef(1, Math.sqrt(A)/Q, A, 1, 1/(Math.sqrt(A)*Q), 1/A, fc);
+        this.set_coef_from_analog(1, Math.sqrt(A)/Q, A, 1, 1/(Math.sqrt(A)*Q), 1/A, fc);
     }
 
-    // サンプル1つを処理
-    run(input_signal) {
-        const output_signal =
-            this.b0 * input_signal +
-            this.b1 * this.input_signal1 +
-            this.b2 * this.input_signal2 -
-            this.a1 * this.output_signal1 -
-            this.a2 * this.output_signal2;
+    run(input) {
+        // process
+        const output =
+            this.b0 * input
+            + this.b1 * this.input[0]
+            + this.b2 * this.input[1]
+            - this.a1 * this.output[0]
+            - this.a2 * this.output[1];
 
-        this.input_signal2 = this.input_signal1;
-        this.input_signal1 = input_signal;
-        this.output_signal2 = this.output_signal1;
-        this.output_signal1 = output_signal;
+        // update
+        this.input[1] = this.input[0];
+        this.input[0] = input;
+        this.output[1] = this.output[0];
+        this.output[0] = output;
 
-        return output_signal;
+        return output;
     }
 }
 
