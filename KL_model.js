@@ -1,66 +1,73 @@
+class Glottis {
+    constructor(fs=48000){
+        this.fs = fs;
+    }
+    get_u_in(t, f0=180){
+        const amp = 0.3;
+        const saw = (f0*t%1)*2-1;
+        const noise = random()*2-1;
+        const u_in = saw;
+        return u_in * amp;
+    }
+}
+
+class Tract {
+    // calc_reflection で areaを引数にrを戻り値にして
+    // run_step で rを引数にu_outを戻り値にすれば責任分散できる
+    constructor(){
+        this.n = 22;
+        this.uR = Array(this.n+1).fill(0);
+        this.uL = Array(this.n+1).fill(0);
+        this.uR_next = Array(this.n+1);//.fill(0);
+        this.uL_next = Array(this.n+1);//.fill(0);
+
+        this.diameter = Array(this.n);//.fill(0);
+        this.area = Array(this.n);//.fill(0);
+        this.r = Array(this.n+1);//.fill(0);
+    }
+    calc_area(){
+        this.diameter.fill(1);
+        this.area = this.diameter.map(x => x**2);
+    }
+    calc_reflection(r_glot=-0.75, r_lip=-0.85){
+        this.r[0] = r_glot;
+        this.r[this.n] = r_lip;
+
+        for (let i=1; i<this.n; i++){
+            this.r[i] = (this.area[i-1] - this.area[i]) / (this.area[i-1] + this.area[i]);
+        }
+    }
+    get_u_out(u_in){
+        const decay = 0.99;
+        this.uL[this.n] = 0; //初期化で0で更新されないからなくてもいいけど処理に重要なため一応書いておく
+        this.uR[0] = u_in;
+        // process
+        for (let i=0; i<this.n+1; i++){
+            this.uR_next[i] = (1 - this.r[i]) * this.uR[i] - this.r[i] * this.uL[i];
+            this.uL_next[i] = this.r[i] * this.uR[i] + (1 + this.r[i]) * this.uL[i];
+        }
+        // update uR,uL
+        for (let i=0; i<this.n; i++){
+            this.uR[i+1] = this.uR_next[i] * decay;
+            this.uL[i] = this.uL_next[i+1] * decay;
+        }
+        const u_out = this.uR[2];
+        return u_out;
+    }
+}
+
 
 return (() => {
     const fs = 48000;
-    
+    const glot = new Glottis(fs);
+    const tract = new Tract();
 
-    let tube_num = 20;
-    let uR = new Array(tube_num + 1).fill(0);
-    let uL = new Array(tube_num + 1).fill(0);
-    let uR_next = new Array(tube_num + 1).fill(0);
-    let uL_next = new Array(tube_num + 1).fill(0);
-    let r = new Array(tube_num + 1).fill(0);
-    let r_glot = -0.75;
-    let r_lip = -0.85;
-    let area = new Array(tube_num).fill(1);
-    let decay = 1;
-
-
-    // area = [0.36,0.36,0.36,1.21,1.21, 1.21,2.25,2.25,2.25,2.25, 2.25,2.25,2.25,2.25,2.25, 2.25,2.25,2.25,2.25,2.25, 2.25,2.25];
-        // let a = 1;
-        // let b = 1;
-    // area = [a,a,a,a,a, b,b,b,b,b, b,b,b,b,b, b,b,a,a,a];
-    r[0] = r_glot;
-    r[tube_num] = r_lip;
-    uL[tube_num] = 0;
-
-    for (let i=1; i<tube_num; i++){
-        r[i] = (area[i-1] - area[i]) / (area[i-1] + area[i]);
-    }
-
+    tract.calc_area();
+    tract.calc_reflection();
+    // area,r が不変の場合
     return t => {
-        let f0 = 180;
-        let sine = Math.sin(2 * Math.PI * f0 * t);
-        let saw = (f0*t%1)*2-1;
-        let noise = random()*2-1
-        let signal = saw;
-//         let signal = 0;
-//         for (let n=1; n<64; n++){
-//         signal += 1/n/n * Math.sin(2 * Math.PI * n * f0 * t);
-// }
-        signal *= 0.3;
-        u_in = signal;
-        uR[0] = u_in;
-
-
-        for (let i=0; i<tube_num+1; i++){
-            uR_next[i] = (1 - r[i]) * uR[i] - r[i] * uL[i];
-            uL_next[i] = r[i] * uR[i] + (1 + r[i]) * uL[i];
-        }
-
-        // u_out = uR[2];
-        // u_out = (1 - r[2]) * uR[2] - r[2] * uL[2];
-
-        // update uR,uL
-        for (let i=0; i<tube_num; i++){
-            uR[i+1] = uR_next[i] * decay;
-            uL[i] = uL_next[i+1] * decay;
-        }
-
-        u_out = uR[2];
-
-        signal = u_out;
-        // signal = saw*0.5;
-
-        return signal;
+        u_in = glot.get_u_in(t, f0=180);
+        u_out = tract.get_u_out(u_in);
+        return u_out;
     };
 })();
