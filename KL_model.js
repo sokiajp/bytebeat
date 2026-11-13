@@ -21,13 +21,29 @@ class Tract {
         this.uR_next = Array(this.n+1);//.fill(0);
         this.uL_next = Array(this.n+1);//.fill(0);
 
-        this.diameter = Array(this.n);//.fill(0);
+        this.radius = Array(this.n);//.fill(0);
         this.area = Array(this.n);//.fill(0);
         this.r = Array(this.n+1);//.fill(0);
     }
     calc_area(){
-        this.diameter.fill(1);
-        this.area = this.diameter.map(x => x**2);
+        if (false){
+            this.radius.fill(1);
+        }
+        let narrow_index = 10;
+        const tongue_start_index = floor(10/44*this.n)
+        const tongue_end_index = floor(39/44*this.n)
+        const R_max = 1;
+        const R_min = R_max * 0.5;
+        const R_tongue = R_max * 0.9;
+
+        this.radius.fill(R_min);
+        for (let i=tongue_start_index; i<=tongue_start_index; i++){
+            let theta = Math.PI / 2  * (i - narrow_index) / (tongue_end_index - tongue_start_index)
+            this.radius[i] = max(R_max -R_tongue * Math.cos(theta), R_min) 
+        }
+        this.area = this.radius.map(x => Math.PI * x**2);
+
+        // console.log(this.area)
     }
     calc_reflection(r_glot=-0.75, r_lip=-0.85){
         this.r[0] = r_glot;
@@ -51,7 +67,7 @@ class Tract {
             this.uR[i+1] = this.uR_next[i] * decay;
             this.uL[i] = this.uL_next[i+1] * decay;
         }
-        const u_out = this.uR[2];
+        const u_out = this.uR[this.n];
         return u_out;
     }
 }
@@ -62,9 +78,9 @@ return (() => {
     const glot = new Glottis(fs);
     const tract = new Tract();
 
+    // area,r が不変の場合
     tract.calc_area();
     tract.calc_reflection();
-    // area,r が不変の場合
     return t => {
         u_in = glot.get_u_in(t, f0=180);
         u_out = tract.get_u_out(u_in);

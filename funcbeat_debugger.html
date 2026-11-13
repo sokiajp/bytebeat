@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Funcbeat Debugger</title>
+<style>
+  :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+  body { max-width: 900px; margin: 32px auto; padding: 0 16px; background: #17191d; color: #e8eaf0; }
+  h1 { font-size: 1.35rem; margin-bottom: 8px; }
+  p { color: #aeb5c2; line-height: 1.55; }
+  textarea { box-sizing: border-box; width: 100%; min-height: 260px; resize: vertical; padding: 14px; border: 1px solid #454b57; border-radius: 8px; background: #101216; color: #e8eaf0; font: 14px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; }
+  button, select { border: 1px solid #596273; border-radius: 7px; padding: 9px 14px; background: #292f3a; color: inherit; font: inherit; }
+  button { cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  #play { background: #285c43; border-color: #397a59; }
+  #stop { background: #603438; border-color: #85464d; }
+  label { color: #c6ccd6; font-size: .92rem; }
+  #status { min-height: 1.5em; padding: 10px 12px; border-radius: 7px; background: #222731; color: #cbd3df; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #status.error { color: #ff9b9b; }
+  .hint { font-size: .88rem; }
+  code { color: #d9c6ff; }
+</style>
+</head>
+<body>
+<h1>Funcbeat Debugger</h1>
+<p>
+  Dollchan形式のFuncbeatプレイヤーです。コードは最初に一度だけ実行され、
+  <code>return</code> で返した関数がサンプルごとに呼び出されます。
+  関数の第1引数 <code>t</code> は再生開始からの経過時間（秒）、
+  第2引数 <code>s</code> はサンプルレート（Hz）です。
+</p>
+
+<textarea id="code" spellcheck="false">return t=>(t%1)</textarea>
+
+<div class="row">
+  <button id="play">▶ 再生 / コード反映</button>
+  <button id="stop" disabled>■ 停止</button>
+  <label>サンプルレート
+    <select id="rate">
+      <option value="8000">8000 Hz</option>
+      <option value="11025">11025 Hz</option>
+      <option value="22050">22050 Hz</option>
+      <option value="44100" selected>44100 Hz</option>
+      <option value="48000">48000 Hz</option>
+    </select>
+  </label>
+</div>
+<div id="status">停止中</div>
+<p class="hint">
+  例：<code>return t=>(0.5*Math.sin(2*Math.PI*440*t))</code><br>
+  出力はFloatbeatと同じく -1〜1 の範囲にクリップされます。
+  再生中に「再生 / コード反映」を押すと、返却関数を作り直して時間0から再生します。
+</p>
+
+<script>
+const codeEl = document.querySelector('#code');
+const rateEl = document.querySelector('#rate');
+const playButton = document.querySelector('#play');
+const stopButton = document.querySelector('#stop');
+const statusEl = document.querySelector('#status');
+
+let audioContext = null;
+let workletNode = null;
+let moduleUrl = null;
+let activeRate = null;
+
+const processorSource = `
+class FuncbeatProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.func = null;
+    this.time = 0;
+    this.playing = false;
+
+    this.port.onmessage = (event) => {
+      const data = event.data;
+
+      if (data.type === 'start') {
+        try {
+          // Funcbeatの本体は一度だけ評価し、返された関数を保持する。
+          // 返却関数は (timeInSeconds, sampleRate) で毎サンプル呼び出す。
+          const factory = new Function(data.code);
+          const result = factory();
+
+          if (typeof result !== 'function') {
+            throw new TypeError('コードは関数を return する必要があります。例: return t => t % 1');
+          }
+
+          this.func = result;
+          this.time = 0;
+          this.playing = true;
+
+          // 最初の値もここで確認し、初期呼び出し時のエラーを通知する。
+          const first = Number(this.func(0, sampleRate));
+          if (!Number.isFinite(first)) {
+            // NaN/Infinityは再生中も無音として扱う。初回だけでは停止しない。
+          }
+          this.port.postMessage({ type: 'status', message: '再生中 (' + sampleRate + ' Hz)' });
+        } catch (error) {
+          this.playing = false;
+          this.func = null;
+          this.port.postMessage({ type: 'error', message: error.name + ': ' + error.message });
+        }
+      } else if (data.type === 'stop') {
+        this.playing = false;
+      }
+    };
+  }
+
+  process(inputs, outputs) {
+    const channels = outputs[0];
+    if (!channels || channels.length === 0) return true;
+
+    const left = channels[0];
+    const right = channels[1];
+
+    if (!this.playing || !this.func) {
+      left.fill(0);
+      if (right) right.fill(0);
+      return true;
+    }
+
+    for (let i = 0; i < left.length; i++) {
+      let value = 0;
+      try {
+        value = Number(this.func(this.time, sampleRate));
+        this.time += 1 / sampleRate;
+
+        if (!Number.isFinite(value)) value = 0;
+        value = Math.max(-1, Math.min(1, value));
+      } catch (error) {
+        this.playing = false;
+        this.port.postMessage({
+          type: 'error',
+          message: 't=' + this.time + ' s: ' + error.name + ': ' + error.message
+        });
+        value = 0;
+      }
+
+      left[i] = value*0.3;
+      if (right) right[i] = value*0.3;
+    }
+    return true;
+  }
+}
+registerProcessor('funcbeat-processor', FuncbeatProcessor);
+`;
+
+function setStatus(message, isError = false) {
+  statusEl.textContent = message;
+  statusEl.classList.toggle('error', isError);
+}
+
+async function createAudio(rate) {
+  if (audioContext) {
+    try { await audioContext.close(); } catch (_) {}
+    audioContext = null;
+    workletNode = null;
+  }
+  if (moduleUrl) {
+    URL.revokeObjectURL(moduleUrl);
+    moduleUrl = null;
+  }
+
+  // 選択したレートでAudioContextを作成する。
+  audioContext = new AudioContext({ sampleRate: rate });
+  moduleUrl = URL.createObjectURL(
+    new Blob([processorSource], { type: 'text/javascript' })
+  );
+  await audioContext.audioWorklet.addModule(moduleUrl);
+
+  workletNode = new AudioWorkletNode(audioContext, 'funcbeat-processor', {
+    numberOfInputs: 0,
+    numberOfOutputs: 1,
+    outputChannelCount: [2]
+  });
+  workletNode.connect(audioContext.destination);
+
+  workletNode.port.onmessage = (event) => {
+    const data = event.data;
+    if (data.type === 'error') {
+      setStatus(data.message, true);
+      playButton.disabled = false;
+      stopButton.disabled = true;
+    } else if (data.type === 'status') {
+      setStatus(data.message);
+    }
+  };
+  activeRate = audioContext.sampleRate;
+}
+
+async function startPlayback() {
+  playButton.disabled = true;
+  setStatus('準備中…');
+  try {
+    const requestedRate = Number(rateEl.value);
+    if (!audioContext || !workletNode || activeRate !== requestedRate) {
+      await createAudio(requestedRate);
+    }
+
+    await audioContext.resume();
+    workletNode.port.postMessage({
+      type: 'start',
+      code: codeEl.value
+    });
+
+    playButton.disabled = false;
+    stopButton.disabled = false;
+  } catch (error) {
+    playButton.disabled = false;
+    stopButton.disabled = true;
+    setStatus(
+      error.name + ': ' + error.message +
+      '\\nAudioWorklet対応ブラウザで、localhostまたはHTTPSから開いてください。',
+      true
+    );
+  }
+}
+
+function stopPlayback() {
+  if (workletNode) workletNode.port.postMessage({ type: 'stop' });
+  setStatus('停止中');
+  stopButton.disabled = true;
+}
+
+playButton.addEventListener('click', startPlayback);
+stopButton.addEventListener('click', stopPlayback);
+window.addEventListener('beforeunload', () => {
+  if (moduleUrl) URL.revokeObjectURL(moduleUrl);
+  if (audioContext) audioContext.close();
+});
+</script>
+</body>
+</html>
