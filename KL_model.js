@@ -1,16 +1,71 @@
+class BiquadFilter {
+    // ref https://webaudio.github.io/Audio-EQ-Cookbook/audio-eq-cookbook.html
+    constructor(fs = 48000) {
+        this.fs = fs;
+        this.input = [0, 0]; // t-1, t-2
+        this.output = [0, 0]; // t-1, t-2
+    }
+
+    bilinear_transform(bs0, bs1, bs2, as0, as1, as2, fc) {
+        // set_coef_from_analog
+        const w0 = 2 * Math.PI * fc / this.fs;
+
+        const transform = (n0, n1, n2) => {            
+            const m0 = (1 - Math.cos(w0)) * n0;
+            const m1 = Math.sin(w0) * n1;
+            const m2 = (1 + Math.cos(w0)) * n2;
+            return [
+                m0 + m1 + m2,
+                2 * (m0 - m2),
+                m0 - m1 + m2
+            ];
+        };
+        const [b0, b1, b2] = transform(bs0, bs1, bs2);
+        const [a0, a1, a2] = transform(as0, as1, as2);
+
+        this.b0 = b0 / a0;
+        this.b1 = b1 / a0;
+        this.b2 = b2 / a0;
+        this.a1 = a1 / a0;
+        this.a2 = a2 / a0;
+        }
+
+    run(input) {
+        // process
+        const output =
+            this.b0 * input
+            + this.b1 * this.input[0]
+            + this.b2 * this.input[1]
+            - this.a1 * this.output[0]
+            - this.a2 * this.output[1];
+
+        // update
+        this.input[1] = this.input[0];
+        this.input[0] = input;
+        this.output[1] = this.output[0];
+        this.output[0] = output;
+
+        return output;
+    }
+}
+
+class HighPassFilter_1 extends BiquadFilter{
+    set(fc) {
+        // H(s) = s / (s + 1)
+        this.bilinear_transform(0, 1, 0, 1, 1, 0, fc);
+    }
+}
+
 class Glottis {
     constructor(fs=48000){
         this.fs = fs;
     }
 
-    setup_u_in(){
-        let u_in = 0;
-
-        let f0 = 140;
-        let tenseness = 0.6;
+    get_LF_param(tenseness = 0.6){
         let Rd = 3*(1-tenseness);
         if (Rd<0.5) Rd = 0.5;
         if (Rd>2.7) Rd = 2.7;
+
         // normalized to time = 1, Ee = 1
         let Ra = -0.01 + 0.048*Rd;
         let Rk = 0.224 + 0.118*Rd;
@@ -19,6 +74,13 @@ class Glottis {
         let Ta = Ra;
         let Tp = 1 / (2*Rg);
         let Te = Tp + Tp*Rk;
+        return [Ta, Tp, Te]
+    }
+
+    setup_u_in(wave_length=2048){
+        this.wave_length = wave_length;
+        let Ta, Tp, Te;
+        [Ta, Tp, Te] = this.get_LF_param(0.6);
 
         let epsilon = 1/Ta;
         // t=1でout=0となるように設定
@@ -44,29 +106,66 @@ class Glottis {
         let alpha = z/(Tp/2 - Te);
         let E0 = -1 / (s*Math.exp(alpha*Te));
 
-        this.alpha = alpha;
-        this.E0 = E0;
-        this.epsilon = epsilon;
-        this.shift = shift;
-        this.Delta = Delta;
-        this.Te=Te;
-        this.omega = omega;
+        // this.alpha = alpha;
+        // this.E0 = E0;
+        // this.epsilon = epsilon;
+        // this.shift = shift;
+        // this.Delta = Delta;
+        // this.Te=Te;
+        // this.omega = omega;
+
+        let u_in_derivative = new Array(wave_length);
+        let sum_u_in_derivative = 0;
+        for (let i=0; i<wave_length; i++){
+            let t = i / wave_length;
+            if (t>this.Te){
+                u_in_derivative[i] = (-Math.exp(-epsilon * (t-Te)) + shift)/Delta;
+            }else{
+                u_in_derivative[i] = E0 * Math.exp(alpha*t) * Math.sin(omega * t);
+            }
+            sum_u_in_derivative += u_in_derivative[i]
+        }
+        const mean_u_in_derivative = sum_u_in_derivative / wave_length;
+        
+        let u_in_normalized = new Array(wave_length);
+        let integral = 0;
+        for (let i=0; i<wave_length; i++){
+            integral += (u_in_derivative[i] - mean_u_in_derivative) / wave_length;
+            u_in_normalized[i] = integral;
+        }
+
+// ローカット(ハイパス)で定常波が0に近づくからなくてもいい
+if (true){
+		  let amp = u_in_normalized[Math.floor(wave_length*Tp)];
+        for (let i=0; i<wave_length; i++){
+            u_in_normalized[i] -= amp/2;//sum / wave_length;
+        }
+}
+        
+        this.u_in_normalized = u_in_normalized;
+        this.phase = 0;
     }
 
     get_u_in(t, f0=140){
-        const amp = 0.2;
-        if (true){
+        let u_in;
+        const amp = 1;
+        if (false){
             const saw = (f0*t%1)*2-1;
             const noise = random()*2-1;
-            let u_in = saw;
+            u_in = saw;
             // let u_in = noise;//saw;
         }
         else{
-            let u_in_diff;
-            if (t>this.Te) u_in_diff = (-Math.exp(-this.epsilon * (t-this.Te)) + this.shift)/this.Delta;
-            else u_in_diff = this.E0 * Math.exp(this.alpha*t) * Math.sin(this.omega * t);
-            this.u_in += u_in_diff;
+            // 線形補間してもいい
+
+            // phase: 0~1, 1周期で1になる 
+            // this.phase += f0 / this.fs;
+            this.phase = t * f0;
+            this.phase %= 1;
+            const index = Math.floor(this.wave_length * this.phase);
+            u_in = this.u_in_normalized[index];
         }
+// return this.u_in_normalized[0];
         return u_in * amp;
     }
 }
@@ -86,7 +185,7 @@ class Tract {
         this.r = Array(this.n+1);//.fill(0);
     }
     calc_area(){
-        if (false){
+        if (true){
         // if (false){
 this.area = [
 0.36,0.36,0.36,1.2100000000000002,1.2100000000000002,0.3931821460872255,0.344309996589237,0.40437988186317775,0.592317015062045,0.950290675510664,1.5164522800066151,2.293243857623179,3.225057738590055,4.195876215854027,5.0501029374130955,5.630927867182076,5.823633942588737,5.5889276482381245,4.78102685892356,2.25,2.25,2.25
@@ -166,15 +265,29 @@ return (() => {
     const fs = 48000;
     const glot = new Glottis(fs);
     const tract = new Tract();
+    const hpf = new HighPassFilter_1();
+    hpf.set(5400);
 
+    glot.setup_u_in();
     // area,r が不変の場合
     tract.calc_area();
     tract.calc_reflection();
 // console.log(tract.r);
+let wait=0;
     return t => {
-        u_in = glot.get_u_in(t, f0=140);
+        u_in = glot.get_u_in(t, f0=110);
         u_out = tract.get_u_out(u_in);
         // u_out = tract.get_u_out(u_out);
-        return u_out;
+
+        u_out = hpf.run(u_out)*13;
+
+
+// if (wait<4800){
+// wait+=1;
+// return u_out*10*wait/4800;
+// }
+
+        return u_out*10;
+        // return hpf.run(t*440%1)*0.38;
     };
 })();
