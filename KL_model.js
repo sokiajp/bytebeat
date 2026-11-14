@@ -118,7 +118,12 @@ class Glottis {
         let sum_u_in_derivative = 0;
         for (let i=0; i<wave_length; i++){
             let t = i / wave_length;
-            if (t>this.Te){
+
+
+
+
+
+            if (t>Te){
                 u_in_derivative[i] = (-Math.exp(-epsilon * (t-Te)) + shift)/Delta;
             }else{
                 u_in_derivative[i] = E0 * Math.exp(alpha*t) * Math.sin(omega * t);
@@ -135,7 +140,7 @@ class Glottis {
         }
 
 // ローカット(ハイパス)で定常波が0に近づくからなくてもいい
-if (true){
+if (false){
 		  let amp = u_in_normalized[Math.floor(wave_length*Tp)];
         for (let i=0; i<wave_length; i++){
             u_in_normalized[i] -= amp/2;//sum / wave_length;
@@ -152,15 +157,15 @@ if (true){
         if (false){
             const saw = (f0*t%1)*2-1;
             const noise = random()*2-1;
-            u_in = saw;
+            u_in = saw*0.05;
             // let u_in = noise;//saw;
         }
         else{
             // 線形補間してもいい
 
             // phase: 0~1, 1周期で1になる 
-            // this.phase += f0 / this.fs;
-            this.phase = t * f0;
+            this.phase += f0 / this.fs;
+            // this.phase = t * f0;
             this.phase %= 1;
             const index = Math.floor(this.wave_length * this.phase);
             u_in = this.u_in_normalized[index];
@@ -267,7 +272,7 @@ return (() => {
     const tract = new Tract();
     const hpf = new HighPassFilter_1();
     hpf.set(5400);
-
+  
     glot.setup_u_in();
     // area,r が不変の場合
     tract.calc_area();
@@ -275,19 +280,20 @@ return (() => {
 // console.log(tract.r);
 let wait=0;
     return t => {
-        u_in = glot.get_u_in(t, f0=110);
+        u_in = glot.get_u_in(t, f0=160);
         u_out = tract.get_u_out(u_in);
         // u_out = tract.get_u_out(u_out);
 
-        u_out = hpf.run(u_out)*13;
+        u_out = hpf.run(u_out)*10;
 
 
-// if (wait<4800){
+// if (wait<4800){              
 // wait+=1;
 // return u_out*10*wait/4800;
 // }
 
-        return u_out*10;
+        return u_out*5;
+// return u_in*5-0.9;
         // return hpf.run(t*440%1)*0.38;
     };
 })();
