@@ -83,7 +83,9 @@ class Glottis {
         const N = wave_length;
         // 可変パラメータ設定
         let Ta, Tp, Te;
-        [Ta, Tp, Te] = this.get_LF_param(0.6);
+        // [Ta, Tp, Te] = this.get_LF_param(0.6);
+
+[Ta, Tp, Te] = [0.01, 0.5, 0.6];
 
         // 固定パラメータ設定
         let epsilon = 1/Ta;
@@ -103,7 +105,7 @@ class Glottis {
         }
         function get_u1(_alpha, time){
             const _E0 = get_E0(_alpha);
-            return _E0 / (_alpha ** 2 * omega ** 2) * ( Math.exp(_alpha * time) 
+            return _E0 / (_alpha ** 2 + omega ** 2) * ( Math.exp(_alpha * time) 
                     * (_alpha * Math.sin(omega * time) - omega * Math.cos(omega * time)) + omega);
         }
         function get_u2(_alpha, time){
@@ -348,7 +350,7 @@ glot.demo_get_u_glot();
 // console.log(tract.r);
 let wait=0;
     return t => {
-        u_in = glot.get_u_in(t, f0=160);
+        u_in = glot.get_u_in(t, f0=1);
         u_out = tract.get_u_out(u_in);
         // u_out = tract.get_u_out(u_out);
 
@@ -360,7 +362,7 @@ let wait=0;
 // return u_out*10*wait/4800;
 // }
 
-        return u_out*5;
+        return u_in*10;
 // return u_in*5-0.9;
         // return hpf.run(t*440%1)*0.38;
     };
