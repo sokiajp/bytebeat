@@ -83,9 +83,9 @@ class Glottis {
         const N = wave_length;
         // 可変パラメータ設定
         let Ta, Tp, Te;
-        // [Ta, Tp, Te] = this.get_LF_param(0.6);
+        [Ta, Tp, Te] = this.get_LF_param(0.6);
 
-[Ta, Tp, Te] = [0.01, 0.5, 0.6];
+// [Ta, Tp, Te] = [0.01, 0.5, 0.6];
 
         // 固定パラメータ設定
         let epsilon = 1/Ta;
