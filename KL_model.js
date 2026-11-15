@@ -77,16 +77,81 @@ class Glottis {
         return [Ta, Tp, Te]
     }
 
+    demo_get_u_glot(wave_length=2048){
+        // 入力引数の受け取り
+        this.wave_length = wave_length;
+        const N = wave_length;
+        // 可変パラメータ設定
+        let Ta, Tp, Te;
+        [Ta, Tp, Te] = this.get_LF_param(0.6);
+
+        // 固定パラメータ設定
+        let epsilon = 1/Ta;
+            // t=Te での du_dt の接線とt軸の交点からt=Te までの距離が Ta となるように設定
+            // epsilon / Ta = 1 - exp(-epsilon (1 - Te)) ~ 1
+            // という近似を使ってる
+        let shift = Math.exp(-epsilon * (1-Te));
+            // t=1で du_dt = 0 となるように設定
+        let delta = 1 - shift;
+            // t=Teで du_dt = -Ee = -1 となるように設定
+            // Delta = (1 - shift) / |Ee|
+        let omega = Math.PI/Tp;
+            // E0 の関数 -> u1 の決定 -> alpha の決定 -> E0 の決定 -> u の決定　という順
+        function get_E0(_alpha){
+            return -1 / (Math.exp(_alpha * Te) * Math.sin(omega*Te));
+            // return -1 / (_sin * Math.exp(_alpha * Te));
+        }
+        function get_u1(_alpha, time){
+            const _E0 = get_E0(_alpha);
+            return _E0 / (_alpha ** 2 * omega ** 2) * ( Math.exp(_alpha * time) 
+                    * (_alpha * Math.sin(omega * time) - omega * Math.cos(omega * time)) + omega);
+        }
+        function get_u2(_alpha, time){
+            return get_u1(_alpha, Te) + ( shift * (time - Te) + (1 - shift) / (epsilon * delta) * (Math.exp(- epsilon * (time - Te)) - 1) ) / delta;
+        }
+        // newton
+        let alpha_cand = 0;
+        let iteration = 5;
+        for (let i=0; i<iteration; i++){
+            let h = 0.001;
+            let f = get_u2(alpha_cand, 1); // f(alpha): integral_0^1(du/dt(alpha))dt
+            let f_diff = ( get_u2(alpha_cand + h, 1) - get_u2(alpha_cand - h, 1) ) / (2 * h); // f'(alpha) = (f(alpha+h) - f(alpha-h)) / (2h)
+            alpha_cand = alpha_cand - f / f_diff;
+        }
+        let alpha = alpha_cand;
+    
+        // 固定長で t=0~1 で正規化した u_in_normalized を作成
+        let u_in_normalized = new Array(wave_length);
+        // t: 0 ~ 1
+        // in: E0, wave_length, alpha, omega, epsilon, Te, shift, delta
+        for (let i=0; i<N; i++){
+            let time = i / N;
+            if (time < Te){
+                u_in_normalized[i] = get_u1(alpha, time);
+                // integral E0 * Math.exp(alpha*t) * Math.sin(omega * t);
+            }else{
+                u_in_normalized[i] = get_u2(alpha, time);
+                // inteftal (-Math.exp(-epsilon * (t-Te)) + shift)/Delta;
+            }
+        }
+        
+        this.u_in_normalized = u_in_normalized;
+        this.phase = 0;
+    }
+
     setup_u_in(wave_length=2048){
         this.wave_length = wave_length;
         let Ta, Tp, Te;
         [Ta, Tp, Te] = this.get_LF_param(0.6);
 
         let epsilon = 1/Ta;
-        // t=1でout=0となるように設定
+            // epsilon / Ta = 1 - exp(-epsilon (1 - Te)) ~ 1
+            // という近似を使ってる
         let shift = Math.exp(-epsilon * (1-Te));
-        // t=Teでout=-Ee=-1 となるように設定
-        let Delta = 1 - shift; //divide by this to scale RHS
+            // t=1で du_dt = 0 となるように設定
+        let Delta = 1 - shift;
+            // t=Teで du_dt = -Ee = -1 となるように設定
+            // Delta = (1 - shift) / |Ee|
 
         // t=Te~1までの out の積分値 (RHS: right hand side) (解析的に解いた形)
         let RHSIntegral = ( (1/epsilon)*(shift - 1) + (1-Te)*shift ) / Delta;
@@ -273,7 +338,10 @@ return (() => {
     const hpf = new HighPassFilter_1();
     hpf.set(5400);
   
-    glot.setup_u_in();
+    // glot.setup_u_in();
+glot.demo_get_u_glot();
+
+
     // area,r が不変の場合
     tract.calc_area();
     tract.calc_reflection();
