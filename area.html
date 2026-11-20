@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>声道モデル</title>
+<style>
+  body {
+    margin: 20px;
+    background: #f5f5f5;
+  }
+  canvas {
+    background: white;
+    border: 1px solid #ccc;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="canvas" width="900" height="650"></canvas>
+<canvas id="graph" width="900" height="400"></canvas>
+
+<script>
+// =====================================
+// パラメータ
+// =====================================
+
+const l1 = 2;
+const l2 = 2;
+const l3 = 4;
+const l4 = 2;
+const l5 = 4;
+const l6 = 3;
+const l7 = 1;
+const l8 = 1.5;
+
+const d1 = 0.7;
+const d2 = 1.5;
+const alpha = Math.atan(l4); // Math.atan(l4): 下に1 となるような角度
+
+const xc = 1.5;
+const yc = 1;
+const r0 = 2;
+
+const xt = 5;
+const yt = 2;
+
+// 座標設定
+const O = { x: 0, y: 0 };
+
+const Ppalate_back = { x: l4 - d2, y: l3 };
+const Puvula = { x: Ppalate_back.x - l4 * Math.sin(alpha), y: Ppalate_back.y - l4 * Math.cos(alpha) };
+const Ppalate_front = { x: Ppalate_back.x + l5, y: Ppalate_back.y };
+const Pteeth_high = { x: Ppalate_front.x + l6, y: Ppalate_front.y - l8 };
+const Plip_high = { x: Pteeth_high.x + l7, y: Pteeth_high.y };
+
+const Pjaw = { x: Ppalate_front.x, y: 0 };
+const Pteeth_low = { x: Pteeth_high.x, y: l8 };
+const Plip_low = { x: Plip_high.x, y: Pteeth_low.y };
+
+const Q0 = { x: -d1, y: -l1-l2 };
+const Q1 = { x: -d1, y: -l2 };
+const Q2 = { x: -d2, y: -l2 };
+const Q3 = { x: -d2, y: Ppalate_back.y };
+const Q4 = { x: 0, y: -l1-l2 };
+
+
+// 舌体
+const C = { x: xc, y: yc };
+const Ptip = { x: xt, y: yt };
+
+// x0, y0
+const x0 = C.x - r0;
+const y0 = C.y;
+
+
+// =====================================
+// 円と接線の接点 P1
+// =====================================
+
+// Ptipから円Cへの接点を求める。
+// 接点は2つあるため、左側の接点を選ぶ。
+
+function tangentPoints(C, r, P) {
+    const x_cp = P.x - C.x;
+    const y_cp = P.y - C.y;
+    const d_cp = Math.sqrt(x_cp ** 2 + y_cp ** 2);
+
+    if (d_cp <= r) return [];
+    // P が 円の内部 なら null を返す
+
+    const ratio = r / d_cp;
+    const y_q = ratio ** 2 * y_cp + ratio * Math.abs(x_cp)* Math.sqrt(1 - ratio ** 2);
+
+    return {
+        x: C.x + (r ** 2 - y_cp * y_q) / x_cp,
+        y: C.y + y_q
+    };
+}
+
+const P1 = tangentPoints(C, r0, Ptip);
+
+// =====================================
+// Canvas
+// =====================================
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const scale = 50;
+const originX = 200;
+const originY = 450;
+
+function screen(p) {
+  return {
+    x: originX + p.x * scale,
+    y: originY - p.y * scale
+  };
+}
+
+function line(A, B, color = "#333", width = 2) {
+  const a = screen(A);
+  const b = screen(B);
+
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke();
+}
+
+function point(P, label, color = "#222") {
+  const p = screen(P);
+
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, 4, 0, 2 * Math.PI);
+  ctx.fillStyle = color;
+  ctx.fill();
+
+  ctx.fillStyle = color;
+  ctx.font = "14px sans-serif";
+  ctx.fillText(label, p.x + 7, p.y - 7);
+}
+
+function circle(C, r) {
+  const c = screen(C);
+
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, r * scale, 0, 2 * Math.PI);
+  ctx.strokeStyle = "#2878b5";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+function drawGrid(cellSize = scale, color = "#ccc") {
+ctx.clearRect(0, 0, canvas.width, canvas.height);
+ctx.strokeStyle = color;
+ctx.lineWidth = 1;
+
+// 1pxの線をくっきり描画するため +0.5 ずらす
+for (let x = 0; x <= canvas.width; x += cellSize) {
+    ctx.beginPath();
+    ctx.moveTo(x + 0.5, 0);
+    ctx.lineTo(x + 0.5, canvas.height);
+    ctx.stroke();
+}
+
+for (let y = 0; y <= canvas.height; y += cellSize) {
+    ctx.beginPath();
+    ctx.moveTo(0, y + 0.5);
+    ctx.lineTo(canvas.width, y + 0.5);
+    ctx.stroke();
+}
+}
+
+drawGrid();
+
+// =====================================
+// 描画
+// =====================================
+
+
+line(Q0,Q1);
+line(Q1,Q2);
+line(Q2,Q3);
+line(O,Q4);
+
+// 口蓋・上顎・上唇
+line(Puvula, Ppalate_back);
+line(Ppalate_back, Ppalate_front);
+line(Ppalate_front, Pteeth_high);
+line(Pteeth_high, Plip_high);
+
+// 下顎・下の歯・下唇
+line(O, Pjaw);
+line(Pjaw, Pteeth_low);
+line(Pteeth_low, Plip_low);
+
+// 舌体
+circle(C, r0);
+
+// 舌根から舌体左端
+line(O, { x: x0, y: y0 });
+
+// 舌端への接線
+line(P1, Ptip, "#d33", 2.5);
+
+// 舌端から鉛直下向き
+line(
+  Ptip,
+  { x: Ptip.x, y: Ptip.y - 3 },
+  "#d33"
+);
+
+// =====================================
+// 点の描画
+// =====================================
+
+point(O, "O");
+point(Puvula, "Pu");
+point(Ppalate_back, "Ppb");
+point(Ppalate_front, "Pf");
+point(Pteeth_high, "Pth");
+point(Plip_high, "Plh");
+
+point(Pjaw, "Pj");
+point(Pteeth_low, "Ptl");
+point(Plip_low, "Pll");
+
+point(C, "C", "#2878b5");
+point({ x: x0, y: y0 }, "(x0,y0)");
+point(P1, "P1", "#d33");
+point(Ptip, "Ptip", "#d33");
+
+
+// 断面積関数
+const graph = document.getElementById("graph");
+const gctx = graph.getContext("2d");
+
+function drawGraph(L, D) {
+    const W = graph.width;
+    const H = graph.height;
+
+    // 描画領域
+    const margin = 50;
+    const plotW = W - 2 * margin;
+    const plotH = H - 2 * margin;
+
+    // 軸の最大値
+    const xmax = 18;
+    const ymax = 10;
+
+    // 座標変換
+    function sx(x) {
+        return margin + x / xmax * plotW;
+    }
+
+    function sy(y) {
+        return H - margin - y / ymax * plotH;
+    }
+
+    gctx.clearRect(0, 0, W, H);
+
+    // 軸
+    gctx.strokeStyle = "#333";
+    gctx.lineWidth = 1.5;
+    gctx.beginPath();
+    gctx.moveTo(margin, margin);
+    gctx.lineTo(margin, H - margin);
+    gctx.lineTo(W - margin, H - margin);
+    gctx.stroke();
+
+    // グラフ
+    gctx.strokeStyle = "#2878b5";
+    gctx.lineWidth = 2;
+    gctx.beginPath();
+
+    for (let i = 0; i < L.length; i++) {
+        const x = sx(L[i]);
+        const y = sy(D[i]);
+
+        if (i === 0) {
+            gctx.moveTo(x, y);
+        } else {
+            gctx.lineTo(x, y);
+        }
+    }
+
+    gctx.stroke();
+
+    // 軸ラベル
+    gctx.fillStyle = "#222";
+    gctx.font = "16px sans-serif";
+    gctx.fillText("l", W - margin + 10, H - margin + 5);
+    gctx.fillText("D(l)", 10, margin - 10);
+}
+
+const N = 160;
+let D = new Array(N);
+let L = new Array(N);
+for (let i = 0; i<N; i++){
+    let l = i / N * 16;
+    L[i] = l;
+
+    let ltmp = l1;
+    // if (l < l1){
+    //     D[i] = d1;
+    // } else if (l < l1+l2){
+    //     D[i] = d2;
+    //     if (r0**2 - (l - (l1+l2+yc))**2 > 0 && xc-Math.sqrt(r0**2 - (l - (l1+l2+yc))**2) < 0) {
+    //         D[i] = d2 + ( xc-Math.sqrt(r0**2 - (l - (l1+l2+yc))**2) );
+    //     }
+    // } else if (l < l1+l2+yc){
+    //     D[i] = d2 + (xc-r0)/yc * (l - (l1+l2));
+    //     // D[i] = d2 + (xc-r0)/yc * (l - (l1+l2));
+    //     if (r0**2 - (l - (l1+l2+yc))**2 > 0 && xc-Math.sqrt(r0**2 - (l - (l1+l2+yc))**2) < 0) {
+    //         D[i] = d2 + ( xc-Math.sqrt(r0**2 - (l - (l1+l2+yc))**2) );
+    //     } else{
+    //         D[i] = d2 + (xc-r0)/yc * (l - (l1+l2));
+    //     }
+    //         // D[i] = d2 + min(0, xc-Math.sqrt(r0**2 - (l - yx)));
+    // }
+
+
+    if (l < l1+l2+yc){
+      let D_max = -d1;
+      if (l > l1){ 
+          D_max = -d2; // -d2 : Q2.x
+      }
+      let D_min = 0
+      if (r0**2 - (l - (l1+l2+yc))**2 > 0){
+          let tmp = xc-Math.sqrt(r0**2 - (l - (l1+l2+yc))**2);
+          if (tmp < D_min){ D_min = tmp }
+      }
+      if (l > l1 + l2){
+          let tmp = (xc-r0)/yc * (l - (l1+l2));
+          if (tmp < D_min){ D_min = tmp }
+      }
+      D[i] = Math.abs(D_max - D_min);
+    } else if (l < (l1+l2+yc) + Math.PI / 2 * r0){
+      const theta_uc = Math.atan((Puvula.y - yc) / (Puvula.x - xc));
+      const theta_pbc = Math.atan((Ppalate_back.y - yc) / (Ppalate_back.x - xc));
+      const r_pbc = Math.sqrt((Ppalate_back.x - xc)**2 + (Ppalate_back.y - yc)**2);
+      let theta = l / r0; // r0 thheta = l
+      if (theta < theta_uc){
+        D[i] = (d2 + xc) / Math.cos(theta) - r0;
+      } else if (theta < theta_pbc){
+        D[i] = r_pbc * Math.cos(theta_pbc - alpha) / Math.cos(theta - alpha) - r0;
+      } else if (theta < Math.PI){
+        D[i] = (Ppalate_back.y - yc)/ Math.sin(theta) - r0;
+      } 
+    } else{
+      const ltmp = (l1+l2+yc) + Math.PI / 2 * r0;
+      let D_max = 0;
+      let D_min = 0;
+      if (l - ltmp < Ppalate_front.x){ 
+        D_max = Ppalate_front.y;
+      } else if (l - ltmp - Ppalate_front.x < Pteeth_high.x){
+        D_max = Ppalate_front.y - (Pteeth_high.y - Ppalate_front.y)/(Pteeth_high.x - Ppalate_front.x) * (l - ltmp - Ppalate_front.x);
+      } else if (l - ltmp - Ppalate_front.x  - Pteeth_high.x < Plip_high.x){
+        D_max = Plip_high.y;
+      }
+
+      if (xc > Ppalate_back && (l-ltmp) < P1.x){ 
+        D_min = yc + Math.sqrt(r0 ** 2 - (l-ltmp) ** 2);
+      } else if(l - ltmp - P1.x < Ptip.x){
+        D_min = P1.y - (Ptip.y - P1.y)/(Ptip.x - P1.x) * (l - ltmp - P1.x);
+      } else if(l - ltmp - P1.x - Ptip.x < Pteeth_low.x){
+        const P2 = {x: Ptip.x, y: Pjaw.y + (Pteeth_low.y - Pjaw.y)/(Pteeth_low.x - Pjaw.x) * (Ptip.x - Pjaw.x)};
+        D_min = P2.y - (Pteeth_low.y - P2.y)/(Pteeth_low.x - P2.x) * (l - ltmp - P1.x - Ptip.x);
+      } else if (l - ltmp - P1.x - Ptip.x - Pteeth_low.x < Plip_low.x){
+        D_min = Plip_low.y
+      }
+      D[i] = Math.abs(D_max - D_min);
+
+    }
+}
+drawGraph(L, D);
+console.log(D);
+
+
+
+
+
+</script>
+</body>
+</html>

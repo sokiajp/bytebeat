@@ -112,8 +112,8 @@ class Glottis {
             return get_u1(_alpha, Te) + ( shift * (time - Te) + (1 - shift) / (epsilon * delta) * (Math.exp(- epsilon * (time - Te)) - 1) ) / delta;
         }
         // newton
-        let alpha_cand = 0;
-        let iteration = 5;
+        let alpha_cand = 1/Te; // E0 e^((Te/Te)t) sin(ωt) くらいという粗い近似でスタートする
+        let iteration = 5; // α0 = 0 からスタートすると 理想値が α=8.7 くらいの時 5回以上で精度がよくなる 
         for (let i=0; i<iteration; i++){
             let h = 0.001;
             let f = get_u2(alpha_cand, 1); // f(alpha): integral_0^1(du/dt(alpha))dt
