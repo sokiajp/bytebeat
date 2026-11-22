@@ -17,13 +17,21 @@
 <body>
 
 <canvas id="canvas" width="900" height="650"></canvas>
+
+<div class="controls">
+    <label>l1</label>
+    <input id="l1" type="range" min="1.8" max="2.2" step="0.1" value="2">
+</div>
+
 <canvas id="myLineChart"></canvas>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.7.2/Chart.bundle.js"></script>  
+<!-- <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.7.2/Chart.bundle.js"></script>   -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+
 <script>
 
 class TractParameter {
-  constructor(l1=2, l2=2, l3=4, l4=2, l5=4, l6=3, l7=1, l8=1.5, d1=0.7, d2=1.5, 
+  calc(l1=2, l2=2, l3=4, l4=2, l5=4, l6=3, l7=1, l8=1.5, d1=0.7, d2=1.5, 
               alpha=Math.atan(2), xc=1, yc=1, r0=2, xt=5, yt=0.5) {
     this.l1 = l1;
     this.l2 = l2;
@@ -87,7 +95,7 @@ class TractParameter {
 
 // https://developer.mozilla.org/ja/docs/Learn_web_development/Extensions/Client-side_APIs/Drawing_graphics
 class Draw {
-  constructor(tr){
+  calc(tr){
     this.tr = tr;
     this.canvas = document.getElementById("canvas");
     this.ctx = canvas.getContext("2d");
@@ -207,36 +215,6 @@ class Draw {
 }
 
 
-class Graph {
-  constructor(L, D){
-    L = L.map(n => n.toFixed(2));
-    let A = D.map(n => n**2);
-    let ctx = document.getElementById("myLineChart");
-    let myLineChart = new Chart(ctx, {
-      type: 'line',
-      data: {
-        labels: L,
-        datasets:[{label: 'cm^2', data: A}]
-      },
-      options: {
-        title: { display: true, text: 'area'},
-        scales: {
-          yAxes: [{
-            ticks: {
-              // suggestedMax: 10,
-              // suggestedMin: 0,
-              // stepSize: 10,
-              callback: function(value, index, values){
-                return  value
-              }
-            }}]
-        },
-      }
-    });
-  }
-}
-
-
 class Area{
   // constructor(tr){}
   calc(tr){
@@ -308,15 +286,97 @@ class Area{
   }
 }
 
+// https://qiita.com/mikecat_mixc/items/e9105ad176658bef6202
+class Graph {
+  calc(L, D){
+    this.L = L.map(n => n.toFixed(2));
+    this.A = D.map(n => n**2);
+    let ctx = document.getElementById("myLineChart");
 
+    this.myLineChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: this.L,
+        datasets:[{label: 'cm^2', data: this.A}]
+      }      
+    });
+  // this.myLineChart = new Chart(ctx, {
+  //   type: "line",
+  //   data: {
+  //     labels: ["A", "B", "C"],
+  //     datasets: [
+  //       {
+  //         label: "data 1",
+  //         data: [20, 15, 100],
+  //       }
+  //     ],
+  //   },
+  // });
+
+  }
+  update(L, D){
+    this.L = L.map(n => n.toFixed(2));
+
+    this.D = D;
+
+    this.A = D;//D.map(n => n**2);
+    this.myLineChart.data.labels = this.L;
+    this.myLineChart.data.datasets = [{label: 'cm^2', data: this.D}];
+    // this.A = [1,1,1,1,1, 1,1,1,1,1, 1,1,1,1,1, 1,1,1,1,1, 1,1]
+    
+    // this.myLineChart.data.labels.forEach((label) => {
+    //     label.pop();
+    // });
+
+
+    // this.myLineChart.data.labels.push(this.L);
+    // this.myLineChart.data.datasets.forEach((dataset) => {
+    //     dataset.data.push([{label: 'cm^2', data: this.A}]);
+    // });
+
+    // this.myLineChart.data.pop();
+    // this.myLineChart.data.labels.forEach((label) => {label.pop()});
+
+    // for (let i=0; i<this.L.length; i++){
+    //   this.myLineChart.data.labels.pop();
+    // }
+    // this.myLineChart.data.labels.push([this.L]);
+
+    // // this.myLineChart.data.datasets.pop();
+    // for (let i=0; i<this.L.length; i++){
+    //   this.myLineChart.data.datasets.pop();
+    // }
+    // // this.myLineChart.data.datasets.forEach((dataset) => {
+    // //   dataset.data.pop();
+    // // });
+    // this.myLineChart.data.datasets.push({label: 'cm^2', data: this.A});
+    this.myLineChart.update();
+  }
+}
 
 let tr = new TractParameter();
-let draw = new Draw(tr);
+tr.calc();
+let draw = new Draw();
+draw.calc(tr);
 let area = new Area();
 let [L, D] = area.calc(tr);
-let gr = new Graph(L,D);
-// drawGraph(L, D);
+let gr = new Graph();
+gr.calc(L, D);
 
+const slider_l1 = document.getElementById("l1");
+slider_l1.addEventListener("input", () => {
+  l1_value = Number(slider_l1.value)
+  // console.log(slider_l1.value); // 以降を 2.1 で比較
+  // console.log(slider_l1.value == 2.1); // 型変換が行われるので true
+  // console.log(slider_l1.value === 2.1); // 型が異なるので false
+  tr.calc(l1=l1_value);
+  // tr.calc(l1=slider_l1.value);
+  // tr.calc(l1=2.1);
+  draw.calc(tr);
+  let [L, D] = area.calc(tr);
+  // console.log(D);
+  gr.update(L, D);
+});
 
 </script>
 </body>
