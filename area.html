@@ -347,7 +347,20 @@ class Area{
     const D = [];
 
     this.l_domain1 = tr.l1 + tr.l2 + tr.yc;
-    this.l_domain2 = this.l_domain1 + Math.PI / 2 * tr.r0;
+    // this.l_domain2 = this.l_domain1 + Math.PI / 2 * tr.r0;
+    const x_ellipse = tr.r0 + (tr.P0.x - tr.Q2.x) / 2;
+    const y_ellipse = tr.r0 + (tr.Ppalate_back.y - (tr.C.y + tr.r0)) / 2;
+    this.r_ellipse_mean = (x_ellipse + y_ellipse) / 2;
+
+
+
+
+    this.r_ellipse_mean = tr.r0;
+
+    this.l_domain2 = this.l_domain1 + Math.PI / 2 * this.r_ellipse_mean;
+      // 楕円の週の長さの近似
+      
+    console.log(x_ellipse, y_ellipse);
 // const l_domain3 = l6+l7+l8 - ?
     for (let i = 0; i < N; i++) {
         const l = i / N * 16;
@@ -363,56 +376,40 @@ class Area{
     return [L, D];
 }
 calc_pharynx(tr, l) {
-    let D_max;
-    let D_min;
-    if (l < tr.l1){
-      D_max = tr.Q1.x;
-    } else {
-      D_max = tr.Q2.x;
-    }
+  let x_tongue = tr.xc - Math.sqrt((tr.r0 ** 2 -  (l - this.l_domain1) ** 2));
+  if (Number.isNaN(x_tongue)) x_tongue = Infinity;
 
-    const x_tongue = tr.xc - Math.sqrt((tr.r0 ** 2 -  (l - this.l_domain1) ** 2));
-    const x_linear = this.interpolate_y(tr.O, tr.P0, l - (tr.l1 + tr.l2));
-    if (l < tr.l1 + tr.l2) {
-      if (Number.isNaN(x_tongue)){
-        D_min = 0;
-      } else {
-        D_min = Math.min(0, x_tongue);
-      }
-    } else{
-      if (Number.isNaN(x_tongue)){
-        D_min = x_linear;
-      } else {D_min = Math.min(x_linear, x_tongue);}
-    }
-    return Math.abs(D_max - D_min);
+  const x_linear = this.interpolate_y(tr.O, tr.P0, l - (tr.l1 + tr.l2));
+
+  const D_max = (l < tr.l1) ? tr.Q1.x : tr.Q2.x;
+  const D_min = (l < tr.l1 + tr.l2) ? 
+                Math.min(0, x_tongue) : Math.min(x_linear, x_tongue);
+  return Math.abs(D_max - D_min);
 }
 calc_velum(tr, l) {
-    const theta = (l - this.l_domain1) / tr.r0;
+    const theta = (l - this.l_domain1) / this.r_ellipse_mean;
+    // pi/2 (a+b)/2 = l_domean2 - l_domain1
+    // a = (tr.P0.x - tr.Q2.x) / 2 + r0;
+    // b = (tr.Ppb.x - (tr.C.y + r0)) / 2 + r0;
+    // (a+b)/2 theta = l - l_domean1
     const theta_uc = Math.atan(
         -(tr.Puvula.y - tr.yc) / (tr.Puvula.x - tr.xc)
     );
     const theta_pbc = Math.atan(
         -(tr.Ppalate_back.y - tr.yc) / (tr.Ppalate_back.x - tr.xc)
     );
-
     const r_pbc = Math.hypot(
-        tr.Ppalate_back.x - tr.xc,
-        tr.Ppalate_back.y - tr.yc
+        tr.Ppalate_back.x - tr.xc, tr.Ppalate_back.y - tr.yc
     );
 
     if (theta < theta_uc) {
         return (tr.d2 + tr.xc) / Math.cos(theta) - tr.r0;
-
     } else if (theta < theta_pbc) {
-        return r_pbc
-            * Math.cos(theta_pbc - tr.alpha)
-            / Math.cos(theta - tr.alpha)
-            - tr.r0;
-
+        return r_pbc * Math.cos(theta_pbc - tr.alpha) / Math.cos(theta - tr.alpha) - tr.r0;
     } else {
-        return (tr.Ppalate_back.y - tr.yc)
-            / Math.sin(theta) - tr.r0;
+        return (tr.Ppalate_back.y - tr.yc) / Math.sin(theta) - tr.r0;
     }
+    // シータの計算と極座標での直線の計算を関数にする
 }
 calc_mouth(tr, l) {
     const x = l - this.l_domain2 + tr.xc;
