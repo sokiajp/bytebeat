@@ -12,24 +12,33 @@
     background: white;
     border: 1px solid #ccc;
   }
+  .container {
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+  }
+  .chart-container {
+    width: 700px;
+    height: 700px;
+  }
 </style>
 </head>
 <body>
 
-<canvas id="canvas" width="900" height="650"></canvas>
-
-<div id = "sliders" class="controls">
-    <!-- <label>l1</label>
-    <input id="l1" type="range" min="1.8" max="2.2" step="0.1" value="2"> -->
+<div class="container">
+    <canvas id="canvas" width="500" height="400"></canvas>
+    <div id="sliders" class="controls">
+        <!-- <label>l1</label>
+        <input id="l1" type="range" min="1.8" max="2.2" step="0.1" value="2"> -->
+    </div>
 </div>
-
-<canvas id="myLineChart"></canvas>
+<div class="chart-container">
+    <canvas id="myLineChart"></canvas>
+</div>
 
 <!-- <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.7.2/Chart.bundle.js"></script>   -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
-
 <script>
-
 
 class TractParameter {
   constructor() {
@@ -41,6 +50,10 @@ class TractParameter {
 
   create_slider(name, min, max, step, value) {
     const sliders = document.getElementById("sliders");
+
+    const div = document.createElement("div");
+    div.className = "slider";
+
     const label = document.createElement("label");
     label.textContent = name;
     const input = document.createElement("input");
@@ -52,6 +65,7 @@ class TractParameter {
     input.value = value;
     sliders.appendChild(label);
     sliders.appendChild(input);
+    sliders.appendChild(div);
   }
   create_sliders() {
     const step = 0.1;
@@ -59,13 +73,6 @@ class TractParameter {
       this.create_slider(this.parameterNames[i], this.value_min[i], this.value_max[i], step, this.value_default[i]);
     }
   }
-  // create_sliders() {
-  //   for (const name of this.parameterNames) {
-  //     const value = this[name];
-  //     this.create_slider(name, 0, value * 2, 0.1, value);
-  //   }
-  // }  
-
 
   calc(l1, l2, l3, l4, l5, l6, l7, l8, d1, d2, alpha, xc, yc, r0, xt, yt) {
     this.l1 = l1;
@@ -140,9 +147,9 @@ class Graphic {
     this.ctx = canvas.getContext("2d");
     // const width = (canvas.width = window.innerWidth / 2);
     // const height = (canvas.height = window.innerHeight / 2);
-    this.scale = 50;
-    this.originX = 200;
-    this.originY = 450;
+    this.scale = 40;
+    this.originX = this.scale * 3;
+    this.originY = this.scale * 5;
   }
 
   screen(p) {
@@ -234,6 +241,12 @@ class Graphic {
     //   "#d33"
     // );
 
+    this.point(tr.Q0, "Q0");
+    this.point(tr.Q1, "Q1");
+    this.point(tr.Q2, "Q2");
+    this.point(tr.Q3, "Q3");
+    this.point(tr.Q4, "Q4");
+
     this.point(tr.O, "O");
     this.point(tr.Puvula, "Pu");
     this.point(tr.Ppalate_back, "Ppb");
@@ -255,79 +268,205 @@ class Graphic {
 
 class Area{
   // constructor(tr){}
-  calc(tr){
+  calc_old(tr){
     const N = 100;
     let D = new Array(N);
     let L = new Array(N);
     for (let i = 0; i<N; i++){
-        let l = i / N * 16;
-        L[i] = l;
+      let l = i / N * 16;
+      L[i] = l;
 
-        let ltmp = tr.l1;
+      let ltmp = tr.l1;
 
-        if (l < tr.l1 + tr.l2 + tr.yc){
-          let D_max = tr.Q0.x;
-          if (l > tr.l1){ 
-              D_max = tr.Q2.x; // -d2 : Q2.x
-          }
-          let D_min = 0;
-          let tmp1;
-          if (tr.r0**2 - (l - (tr.l1 + tr.l2 + tr.yc))**2 > 0){
-              tmp1 = tr.xc - Math.sqrt(tr.r0**2 - (l - (tr.l1 + tr.l2 + tr.yc))**2);
-              if (tmp1 < D_min){ D_min = tmp1 }
-          }
-          if (l > tr.l1 + tr.l2){
-            D_min = tmp1;
-            let tmp = (tr.xc - tr.r0)/tr.yc * (l - (tr.l1 + tr.l2));
-            if (tmp < D_min){ D_min = tmp }
-          }
-          D[i] = Math.abs(D_max - D_min);
-        } else if (l < (tr.l1 + tr.l2 + tr.yc) + Math.PI / 2 * tr.r0){
-          const ltmp = l - (tr.l1 + tr.l2 + tr.yc);
-          const theta_uc = Math.atan(-(tr.Puvula.y - tr.yc) / (tr.Puvula.x - tr.xc));
-          const theta_pbc = Math.atan(-(tr.Ppalate_back.y - tr.yc) / (tr.Ppalate_back.x - tr.xc));
-          const r_pbc = Math.sqrt((tr.Ppalate_back.x - tr.xc)**2 + (tr.Ppalate_back.y - tr.yc)**2);
-          let theta = ltmp / tr.r0; // r0 thheta = l-ltmp
-
-// console.log(theta, theta_uc, theta_pbc);
-
-
-          if (theta < theta_uc){
-            D[i] = (tr.d2 + tr.xc) / Math.cos(theta) - tr.r0;
-          } else if (theta < theta_pbc){
-            D[i] = r_pbc * Math.cos(theta_pbc - tr.alpha) / Math.cos(theta - tr.alpha) - tr.r0;
-          } else if (theta < Math.PI){
-            D[i] = (tr.Ppalate_back.y - tr.yc)/ Math.sin(theta) - tr.r0;
-          }
-        } else{
-          const ltmp = (tr.l1 + tr.l2 + tr.yc) + Math.PI / 2 * tr.r0;
-          let x = l - ltmp + tr.xc
-          let D_max = 0;
-          let D_min = 0;
-          if (x < tr.Ppalate_front.x){ 
-            D_max = tr.Ppalate_front.y;
-          } else if (x < tr.Pteeth_high.x){
-            D_max = tr.Ppalate_front.y + (tr.Pteeth_high.y - tr.Ppalate_front.y)/(tr.Pteeth_high.x - tr.Ppalate_front.x) * (x - tr.Ppalate_front.x);
-          } else if (x < tr.Plip_high.x){
-            D_max = tr.Plip_high.y;
-          }
-
-          // if (xc > Ppalate_back && (l-ltmp < P1.x)){ 
-          if (x < tr.P1.x){
-            D_min =tr.yc + Math.sqrt(tr.r0 ** 2 - (l - ltmp) ** 2);
-          } else if(x < tr.Ptip.x){
-            D_min = tr.P1.y + (tr.Ptip.y - tr.P1.y)/(tr.Ptip.x - tr.P1.x) * (x - tr.P1.x);
-          } else if(x < tr.Pteeth_low.x){
-            const P2 = {x: tr.Ptip.x, y: tr.Pjaw.y + (tr.Pteeth_low.y - tr.Pjaw.y)/(tr.Pteeth_low.x - tr.Pjaw.x) * (tr.Ptip.x - tr.Pjaw.x)};
-            D_min = P2.y + (tr.Pteeth_low.y - P2.y)/(tr.Pteeth_low.x - P2.x) * (x- tr.Ptip.x);
-          } else if (x < tr.Plip_low.x){
-            D_min = tr.Plip_low.y
-          }
-          D[i] = Math.abs(D_max - D_min);
+      if (l < tr.l1 + tr.l2 + tr.yc){
+        let D_max = tr.Q0.x;
+        if (l > tr.l1){ 
+            D_max = tr.Q2.x; // -d2 : Q2.x
         }
+        let D_min = 0;
+        let tmp1;
+        if (tr.r0**2 - (l - (tr.l1 + tr.l2 + tr.yc))**2 > 0){
+            tmp1 = tr.xc - Math.sqrt(tr.r0**2 - (l - (tr.l1 + tr.l2 + tr.yc))**2);
+            if (tmp1 < D_min){ D_min = tmp1 }
+        }
+        if (l > tr.l1 + tr.l2){
+          D_min = tmp1;
+          let tmp = (tr.xc - tr.r0)/tr.yc * (l - (tr.l1 + tr.l2));
+          if (tmp < D_min){ D_min = tmp }
+        }
+        D[i] = Math.abs(D_max - D_min);
+      } 
+      else if (l < (tr.l1 + tr.l2 + tr.yc) + Math.PI / 2 * tr.r0){
+        const ltmp = l - (tr.l1 + tr.l2 + tr.yc);
+        const theta_uc = Math.atan(-(tr.Puvula.y - tr.yc) / (tr.Puvula.x - tr.xc));
+        const theta_pbc = Math.atan(-(tr.Ppalate_back.y - tr.yc) / (tr.Ppalate_back.x - tr.xc));
+        const r_pbc = Math.sqrt((tr.Ppalate_back.x - tr.xc)**2 + (tr.Ppalate_back.y - tr.yc)**2);
+        let theta = ltmp / tr.r0; // r0 thheta = l-ltmp
+// console.log(theta, theta_uc, theta_pbc);
+        if (theta < theta_uc){
+          D[i] = (tr.d2 + tr.xc) / Math.cos(theta) - tr.r0;
+        } else if (theta < theta_pbc){
+          D[i] = r_pbc * Math.cos(theta_pbc - tr.alpha) / Math.cos(theta - tr.alpha) - tr.r0;
+        } else if (theta < Math.PI){
+          D[i] = (tr.Ppalate_back.y - tr.yc)/ Math.sin(theta) - tr.r0;
+        }
+      }
+      else{
+        const ltmp = (tr.l1 + tr.l2 + tr.yc) + Math.PI / 2 * tr.r0;
+        let x = l - ltmp + tr.xc
+        let D_max = 0;
+        let D_min = 0;
+        if (x < tr.Ppalate_front.x){ 
+          D_max = tr.Ppalate_front.y;
+        } else if (x < tr.Pteeth_high.x){
+          D_max = tr.Ppalate_front.y + (tr.Pteeth_high.y - tr.Ppalate_front.y)/(tr.Pteeth_high.x - tr.Ppalate_front.x) * (x - tr.Ppalate_front.x);
+        } else if (x < tr.Plip_high.x){
+          D_max = tr.Plip_high.y;
+        }
+
+        // if (xc > Ppalate_back && (l-ltmp < P1.x)){ 
+        if (x < tr.P1.x){
+          D_min =tr.yc + Math.sqrt(tr.r0 ** 2 - (l - ltmp) ** 2);
+        } else if(x < tr.Ptip.x){
+          D_min = tr.P1.y + (tr.Ptip.y - tr.P1.y)/(tr.Ptip.x - tr.P1.x) * (x - tr.P1.x);
+        } else if(x < tr.Pteeth_low.x){
+          const P2 = {x: tr.Ptip.x, y: tr.Pjaw.y + (tr.Pteeth_low.y - tr.Pjaw.y)/(tr.Pteeth_low.x - tr.Pjaw.x) * (tr.Ptip.x - tr.Pjaw.x)};
+          D_min = P2.y + (tr.Pteeth_low.y - P2.y)/(tr.Pteeth_low.x - P2.x) * (x- tr.Ptip.x);
+        } else if (x < tr.Plip_low.x){
+          D_min = tr.Plip_low.y
+        }
+        D[i] = Math.abs(D_max - D_min);
+      }
     }
     return [L, D];
   }
+
+  calc(tr) {
+    const N = 100;
+    const L = [];
+    const D = [];
+
+    this.l_domain1 = tr.l1 + tr.l2 + tr.yc;
+    this.l_domain2 = this.l_domain1 + Math.PI / 2 * tr.r0;
+// const l_domain3 = l6+l7+l8 - ?
+    for (let i = 0; i < N; i++) {
+        const l = i / N * 16;
+        L.push(l);
+        if (l < this.l_domain1) {
+            D.push(this.calc_pharynx(tr, l));
+        } else if (l < this.l_domain2) {
+            D.push(this.calc_velum(tr, l));
+        } else {
+            D.push(this.calc_mouth(tr, l));
+        }
+    }
+    return [L, D];
+}
+calc_pharynx(tr, l) {
+    let D_max;
+    let D_min;
+    if (l < tr.l1){
+      D_max = tr.Q1.x;
+    } else {
+      D_max = tr.Q2.x;
+    }
+
+    const x_tongue = tr.xc - Math.sqrt((tr.r0 ** 2 -  (l - this.l_domain1) ** 2));
+    const x_linear = this.interpolate_y(tr.O, tr.P0, l - (tr.l1 + tr.l2));
+    if (l < tr.l1 + tr.l2) {
+      if (Number.isNaN(x_tongue)){
+        D_min = 0;
+      } else {
+        D_min = Math.min(0, x_tongue);
+      }
+    } else{
+      if (Number.isNaN(x_tongue)){
+        D_min = x_linear;
+      } else {D_min = Math.min(x_linear, x_tongue);}
+    }
+    return Math.abs(D_max - D_min);
+}
+calc_velum(tr, l) {
+    const theta = (l - this.l_domain1) / tr.r0;
+    const theta_uc = Math.atan(
+        -(tr.Puvula.y - tr.yc) / (tr.Puvula.x - tr.xc)
+    );
+    const theta_pbc = Math.atan(
+        -(tr.Ppalate_back.y - tr.yc) / (tr.Ppalate_back.x - tr.xc)
+    );
+
+    const r_pbc = Math.hypot(
+        tr.Ppalate_back.x - tr.xc,
+        tr.Ppalate_back.y - tr.yc
+    );
+
+    if (theta < theta_uc) {
+        return (tr.d2 + tr.xc) / Math.cos(theta) - tr.r0;
+
+    } else if (theta < theta_pbc) {
+        return r_pbc
+            * Math.cos(theta_pbc - tr.alpha)
+            / Math.cos(theta - tr.alpha)
+            - tr.r0;
+
+    } else {
+        return (tr.Ppalate_back.y - tr.yc)
+            / Math.sin(theta) - tr.r0;
+    }
+}
+calc_mouth(tr, l) {
+    const x = l - this.l_domain2 + tr.xc;
+
+    let D_max = 0;
+    let D_min = 0;
+
+    // 上側の輪郭
+    if (x < tr.Ppalate_front.x) {
+        D_max = tr.Ppalate_front.y;
+
+    } else if (x < tr.Pteeth_high.x) {
+        D_max = this.interpolate_x(
+            tr.Ppalate_front, tr.Pteeth_high, x
+        );
+
+    } else if (x < tr.Plip_high.x) {
+        D_max = tr.Plip_high.y;
+    }
+
+    // 下側の輪郭
+    if (x < tr.P1.x) {
+        D_min = tr.yc + Math.sqrt(
+            tr.r0 ** 2 - (l - l3) ** 2
+        );
+
+    } else if (x < tr.Ptip.x) {
+        D_min = this.interpolate_x(tr.P1, tr.Ptip, x);
+
+    } else if (x < tr.Pteeth_low.x) {
+        const P2 = {
+            x: tr.Ptip.x,
+            y: tr.Pjaw.y
+                + (tr.Pteeth_low.y - tr.Pjaw.y)
+                / (tr.Pteeth_low.x - tr.Pjaw.x)
+                * (tr.Ptip.x - tr.Pjaw.x)
+        };
+
+        D_min = this.interpolate_x(P2, tr.Pteeth_low, x);
+
+    } else if (x < tr.Plip_low.x) {
+        D_min = tr.Plip_low.y;
+    }
+
+    return Math.abs(D_max - D_min);
+}
+interpolate_x(P_start, P_end, x) {
+    return P_start.y + (P_end.y - P_start.y)
+        / (P_end.x - P_start.x) * (x - P_start.x);
+}
+interpolate_y(P_start, P_end, y) {
+    return P_start.x + (P_end.x - P_start.y)
+        / (P_end.y - P_start.y) * (y - P_start.y);
+}
 }
 
 // https://qiita.com/mikecat_mixc/items/e9105ad176658bef6202
@@ -343,15 +482,25 @@ class Graph {
       data: {
         labels: this.L,
         datasets:[{label: 'D[cm]', data: this.D}]
-      }      
+      },
+      options: {
+        animation: false,
+        scales: {
+            y: {
+                suggestedMin: 0,
+                suggestedMax: 4
+            }
+        }
+      }
     });
   }
   update(L, D){
     this.L = L.map(n => n.toFixed(2));
-    this.A = D.map(n => n**2);
+    // this.A = D.map(n => n**2);
+    this.D = D;
     this.myLineChart.data.labels = this.L;
-    this.myLineChart.data.datasets = [{label: 'cm^2', data: this.A}];
-    this.myLineChart.update();
+    this.myLineChart.data.datasets = [{label: 'D[cm]', data: this.D}];
+    this.myLineChart.update('none'); // 'none': アニメーション無効
   }
 }
 
