@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ja">
+    <head>
+        <meta charset="UTF-8">
+        <title>play sound</title>
+        <style>
+            body {
+                margin: 20px;
+                background: #101020;
+            }
+        </style>
+    </head>
+    <body>
+  <button id="start">再生</button>
+<script>
+    document.getElementById("start").addEventListener("click", async () => {
+        const audioContext = new AudioContext();
+        await audioContext.audioWorklet.addModule("play_sound.js");
+
+        const response = await fetch("code_context.js");
+        const code_text = await response.text();
+
+        const synth = new AudioWorkletNode(audioContext, "MyAudioWorklet", {
+            processorOptions: {code: code_text}
+        });
+    synth.connect(audioContext.destination);    
+    await audioContext.resume();
+})
+
+
+
+        </script>
+    </body>
+</html>
