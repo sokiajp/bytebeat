@@ -1,45 +1,3 @@
-<!DOCTYPE html>
-<html lang="ja">
-<head>
-<meta charset="UTF-8">
-<title>声道モデル</title>
-<style>
-  body {
-    margin: 20px;
-    background: #f5f5f5;
-  }
-  canvas {
-    background: white;
-    border: 1px solid #ccc;
-  }
-  .sliders-container {
-    display: flex;
-    align-items: flex-start;
-    gap: 20px;
-  }
-  .chart-container {
-    width: 700px;
-    height: 700px;
-  }
-</style>
-</head>
-<body>
-
-<div class="sliders-container">
-    <canvas id="canvas" width="500" height="400"></canvas>
-    <div id="sliders" class="controls">
-        <!-- <label>l1</label>
-        <input id="l1" type="range" min="1.8" max="2.2" step="0.1" value="2"> -->
-    </div>
-</div>
-<div class="chart-container">
-    <canvas id="myLineChart"></canvas>
-</div>
-
-<!-- <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.7.2/Chart.bundle.js"></script>   -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
-<script>
-
 class TractParameter {
   constructor() {
     this.parameterNames = ['l1','l2','l3','l4','l5','l6','l7','l8','d1','d2','alpha','xc','yc','r0','xt','yt'];
@@ -103,11 +61,11 @@ class TractParameter {
     this.P0 = { x: this.xc - this.r0, y: this.yc}
     this.P1 = this.tangentPoints(this.C, this.r0, this.Ptip);
     this.P2 = {
-            x: tr.Ptip.x,
-            y: tr.Pjaw.y
-                + (tr.Pteeth_low.y - tr.Pjaw.y)
-                / (tr.Pteeth_low.x - tr.Pjaw.x)
-                * (tr.Ptip.x - tr.Pjaw.x)
+            x: this.Ptip.x,
+            y: this.Pjaw.y
+                + (this.Pteeth_low.y - this.Pjaw.y)
+                / (this.Pteeth_low.x - this.Pjaw.x)
+                * (this.Ptip.x - this.Pjaw.x)
         };
 
   }
@@ -339,7 +297,7 @@ class Area{
   }
 
   calc(tr) {
-    const N = 100;
+    // const N = 100;
     const L = [];
     const D = [];
 
@@ -368,7 +326,7 @@ if (false){
     let i = 0;
     const fs = 48000;
     const c = 340*100;
-    const split_num = 4;
+    const split_num = 1;
     const dl = c / fs / split_num;
     while(true){
       const l = i * dl;
@@ -498,7 +456,7 @@ class Graph {
   }
 }
 
-// function main(){
+function main_area(){
   let tr = new TractParameter();
   tr.calc();
   // tr.calc(...tr.value_default);
@@ -527,9 +485,7 @@ class Graph {
   for (const name of tr.parameterNames) {
     document.getElementById(name).addEventListener("input", ()=>updateFromSliders(name));
   }
-// }
+  return D;
+}
 
-// main();
-</script>
-</body>
-</html>
+// main_area();

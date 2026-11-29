@@ -6,27 +6,86 @@
         <style>
             body {
                 margin: 20px;
-                background: #101020;
+                background: #FFF;
+            }
+            canvas {
+                background: white;
+                border: 1px solid #ccc;
+            }
+            .sliders-container {
+                display: flex;
+                align-items: flex-start;
+                gap: 20px;
+            }
+            .chart-container {
+                width: 700px;
+                height: 700px;
             }
         </style>
     </head>
     <body>
-  <button id="start">再生</button>
-<script>
-    document.getElementById("start").addEventListener("click", async () => {
-        const audioContext = new AudioContext();
-        await audioContext.audioWorklet.addModule("play_sound.js");
+        <button id="start">再生</button>
+        <button id="stop">停止</button>
+        <div class="sliders-container">
+            <canvas id="canvas" width="500" height="400"></canvas>
+            <div id="sliders" class="controls"></div>
+        </div>
+        <div class="chart-container">
+            <canvas id="myLineChart"></canvas>
+        </div>
 
-        const response = await fetch("code_context.js");
-        const code_text = await response.text();
+        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+        <script src = "area.js"></script>
+        <script>
+            
+            // main_area();
+            let tr = new TractParameter();
+            tr.calc();
+            tr.create_sliders();
+            let graphic = new Graphic();
+            graphic.draw(tr);
+            let area = new Area();
+            let [L, D] = area.calc(tr);
+            let gr = new Graph();
+            gr.calc(L, D);
 
-        const synth = new AudioWorkletNode(audioContext, "MyAudioWorklet", {
-            processorOptions: {code: code_text}
-        });
-    synth.connect(audioContext.destination);    
-    await audioContext.resume();
-})
+            function updateFromSliders(name) {
+                const values = tr.parameterNames.map(name => Number(document.getElementById(name).value));
+                tr[name] = Number(document.getElementById(name).value);
+                tr.calc();
+                graphic.draw(tr);
+                [L, D] = area.calc(tr);
+                // const [L, D] = area.calc(tr);
+                gr.update(L, D);
+            }
 
+            for (const name of tr.parameterNames) {
+                document.getElementById(name).addEventListener("input", ()=>updateFromSliders(name));
+            }
+            
+// console.log(D);
+
+            let audioContext;
+            let MyNode;
+            document.getElementById("start").addEventListener("click", async () => {
+                if (audioContext) {
+                    await audioContext.suspend();
+                }
+                audioContext = new AudioContext();
+                await audioContext.audioWorklet.addModule("play_sound.js");
+                // MyNode = new AudioWorkletNode(audioContext, "MyAudioWorklet");
+                MyNode = new AudioWorkletNode(audioContext, "MyAudioWorklet", {
+                      processorOptions: D
+                });
+                MyNode.connect(audioContext.destination);
+                await audioContext.resume();
+            })
+
+            document.getElementById("stop").addEventListener("click", async () => {
+                if (audioContext) {
+                    await audioContext.suspend();
+                }
+            })
 
 
         </script>

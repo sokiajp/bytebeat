@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>声道断面積エディター</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="page">
+    <header>
+      <p class="eyebrow">VOCAL TRACT · WORKBENCH</p>
+      <h1>声道断面積エディター</h1>
+      <p class="intro">グラフ上の点をドラッグして断面積の形を編集します。</p>
+    </header>
+
+    <section class="card area-card">
+      <div class="section-heading">
+        <div><p class="eyebrow">01 · INPUT</p><h2>声道断面積</h2></div>
+        <button id="reset" class="quiet-button" type="button">初期形状に戻す</button>
+      </div>
+      <div class="chart-wrap"><canvas id="area-chart" aria-label="声道断面積グラフ。点をドラッグして編集できます" role="img"></canvas></div>
+      <div class="axis-notes"><span>声門</span><span>声道位置</span><span>口唇</span></div>
+      <p class="hint">点をマウスまたはタッチで動かせます。点の高さが断面積を表します。</p>
+    </section>
+
+    <section class="outputs">
+      <article class="card output-card"><p class="eyebrow">02 · TRANSFER FUNCTION</p><h2>伝達関数</h2><div class="unavailable"><span class="status-dot"></span><p>式を読み込めません</p><small>指定された共有会話を取得できず、式が未確認です。</small></div></article>
+      <article class="card output-card"><p class="eyebrow">03 · KL MODEL</p><h2>出力音声</h2><div class="unavailable"><span class="status-dot"></span><p>KLモデルが未接続です</p><small>既存の音声生成JSがプロジェクト内にありません。</small></div></article>
+      <article class="card output-card"><p class="eyebrow">04 · SPECTRUM</p><h2>音声スペクトル</h2><div class="unavailable"><span class="status-dot"></span><p>音声データがありません</p><small>KLモデルの出力音声を接続すると表示できます。</small></div></article>
+    </section>
+    <footer>計算結果は、式と既存モデルを確認できるまで表示していません。</footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
