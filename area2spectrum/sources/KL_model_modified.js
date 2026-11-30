@@ -66,6 +66,7 @@ class Glottis {
         let Rd = 3*(1-tenseness);
         if (Rd<0.5) Rd = 0.5;
         if (Rd>2.7) Rd = 2.7;
+            // 0.1 <= tenseness <= 5/6 = 0.833 ...
 
         // normalized to time = 1, Ee = 1
         let Ra = -0.01 + 0.048*Rd;
