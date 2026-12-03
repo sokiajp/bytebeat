@@ -22,6 +22,9 @@
                 height: 700px;
             }
         </style>
+        <!-- <script src="../area2spectrum/sources/KL_model_modified.js"></script> -->
+        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+        <script src = "area.js"></script>
     </head>
     <body>
         <button id="start">再生</button>
@@ -34,8 +37,6 @@
             <canvas id="myLineChart"></canvas>
         </div>
 
-        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
-        <script src = "area.js"></script>
         <script>
             
             // main_area();
@@ -64,7 +65,6 @@
             }
             
 // console.log(D);
-
             let audioContext;
             let MyNode;
             document.getElementById("start").addEventListener("click", async () => {
@@ -73,9 +73,10 @@
                 }
                 audioContext = new AudioContext();
                 await audioContext.audioWorklet.addModule("play_sound.js");
+
                 // MyNode = new AudioWorkletNode(audioContext, "MyAudioWorklet");
                 MyNode = new AudioWorkletNode(audioContext, "MyAudioWorklet", {
-                      processorOptions: D
+                      processorOptions: D.map(n=>n**1)
                 });
                 MyNode.connect(audioContext.destination);
                 await audioContext.resume();

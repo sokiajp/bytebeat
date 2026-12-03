@@ -3,15 +3,53 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-</head>
-<body>
-  <p>debug</p>
-  <canvas id="myChart"></canvas>
+
+  <!-- <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.7.2/Chart.bundle.js"></script> -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/15.3.0/math.min.js"></script>
   <!-- <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/14.0.1/math.js"></script> -->
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-dragdata"></script>
+</head>
+<body>
+  <p>debug</p>
+
+  <canvas id="interactive_chart"></canvas>
+  <canvas id="myChart"></canvas>
   <!-- <script>console.log(math.complex(1, 2))</script> -->
   <script src="transfer_matrix.js"></script>
+
+  <!-- <script src="KL_model_modified.js"></script> -->
+  <!-- <script src="interactive_graph.js"></script> -->
+  <script src="interactive_chart.js"></script>
+
+
+  <script>
+const area = [
+    // 1,1,1,1
+    0.36,0.36,0.36,1.21,1.21,
+    0.39,0.34,0.4,0.59,0.95,
+    1.52,2.29,3.23,4.2,5.05,
+    5.63,5.82,5.59,4.78,2.25,
+    2.25,2.25
+];
+
+
+// draw_area = new DrawAreaFunction();
+
+
+transfer = new Transfer();
+transfer.draw_gain(area);
+
+const graph = new InteractiveChart(initial_araa=area);
+// graph.run((area)=>console.log(area))
+graph.run((area)=>transfer.draw_gain(area))
+
+// draw_area.run((area)=>{transfer.draw_gain(area);});
+
+// const area = d.map(n=>n**2);
+  </script>
+
+
   <!-- <script type="module" src="transfer_matrix.js"></script> -->
 </body>
 </html>

@@ -79,14 +79,14 @@ class Glottis {
         return [Ta, Tp, Te]
     }
 
-    setup(wave_length=2048){
+    setup([Ta, Tp, Te], wave_length=48000){
         this.wave_length = wave_length;
         const N = wave_length;
         this.phase = 0;
 
         // 可変パラメータ設定
-        let Ta, Tp, Te;
-        [Ta, Tp, Te] = this.get_LF_param(0.6);
+        // let Ta, Tp, Te;
+        // [Ta, Tp, Te] = this.get_LF_param(0.6);
 
         // 固定パラメータ設定
         let epsilon = 1/Ta;
@@ -166,9 +166,9 @@ class Glottis {
 }
 
 class Tract {
-    // calc_reflection で areaを引数にrを戻り値にして
+    // set_reflection で areaを引数にrを戻り値にして
     // run_step で rを引数にu_outを戻り値にすれば責任分散できる
-    constructor(num_tube=22){
+    constructor(num_tube){
         this.n = num_tube;
         this.uR = Array(this.n+1).fill(0);
         this.uL = Array(this.n+1).fill(0);
@@ -179,10 +179,17 @@ class Tract {
         this.area = Array(this.n);//.fill(0);
         this.r = Array(this.n+1);//.fill(0);
     }
+    set_area(area){
+        this.area = area;
+    }
     calc_area(){
         if (true){
             this.area = [
-            0.36,0.36,0.36,1.2100000000000002,1.2100000000000002,0.3931821460872255,0.344309996589237,0.40437988186317775,0.592317015062045,0.950290675510664,1.5164522800066151,2.293243857623179,3.225057738590055,4.195876215854027,5.0501029374130955,5.630927867182076,5.823633942588737,5.5889276482381245,4.78102685892356,2.25,2.25,2.25
+                0.36,0.36,0.36,1.21,1.21,
+                0.39,0.34,0.4,0.59,0.95,
+                1.52,2.29,3.23,4.2,5.05,
+                5.63,5.82,5.59,4.78,2.25,
+                2.25,2.25
             ]
         }
         else{
@@ -212,7 +219,7 @@ class Tract {
             this.area = this.radius.map(x => Math.PI * x**2);
         }
     }
-    calc_reflection(r_glot=-0.75, r_lip=-0.85){
+    set_reflection(r_glot=-0.75, r_lip=-0.85){
         this.r[0] = r_glot;
         this.r[this.n] = r_lip;
 
@@ -228,6 +235,8 @@ class Tract {
         for (let i=0; i<this.n+1; i++){
             this.uR_next[i] = (1 - this.r[i]) * this.uR[i] - this.r[i] * this.uL[i];
             this.uL_next[i] = this.r[i] * this.uR[i] + (1 + this.r[i]) * this.uL[i];
+            // this.uR_next[i] = (1 + this.r[i]) * this.uR[i] - this.r[i] * this.uL[i];
+            // this.uL_next[i] = this.r[i] * this.uR[i] + (1 - this.r[i]) * this.uL[i];
         }
 
         // update uR,uL
@@ -241,25 +250,64 @@ class Tract {
     }
 }
 
-function main(){
+export function main(area){
     const fs = 48000;
     const glot = new Glottis(fs);
-    glot.setup();
-    const tract = new Tract();
-    tract.calc_area();
-    tract.calc_reflection();
+    const LF_param = glot.get_LF_param(0.4);
+    glot.setup(LF_param);
+    const tract = new Tract(area.length);
+    tract.set_area(area);
+    // tract.calc_area();
+    tract.set_reflection();
+
     const hpf = new HighPassFilter_linear();
-    hpf.set(5400);
+    const area_lip = tract.area[tract.area.length-1];
+    const radius_lip = Math.sqrt(area_lip / Math.PI);
+    const fc = 340 / (2 * Math.PI * radius_lip * 10**(-2));
+    // console.log("fc:", fc, "Hz"); // radius_lip = 1cm の時 fc = 5411 Hz
+    hpf.set(fc);
 
     return t => {
-        u_in = glot.get_u_in(t, f0=150);
-        u_out = tract.get_u_out(u_in);
+        const u_in = glot.get_u_in(t, 150);
+        let u_out = tract.get_u_out(u_in);
         u_out = hpf.run(u_out);
         return u_out*150;
     };
 }
 
-// return (() => {  })();
+// const fs = 48000;
+// const area = [
+//     0.36,0.36,0.36,1.21,1.21,
+//     0.39,0.34,0.4,0.59,0.95,
+//     1.52,2.29,3.23,4.2,5.05,
+//     5.63,5.82,5.59,4.78,2.25,
+//     2.25,2.25
+// ]
 
-// funcbeat
-return main();
+// const glot = new Glottis(fs);
+// const LF_param = get_LF_param(tenseness=0.4);
+// glot.setup(LF_param);
+// const tract = new Tract();
+// tract.set_area(area);
+// // tract.calc_area();
+// tract.set_reflection();
+// const hpf = new HighPassFilter_linear();
+
+// const area_lip = tract.area[tract.area.length-1];
+// const radius_lip = Math.sqrt(area_lip / Math.PI);
+// const fc = 340 / (2 * Math.PI * radius_lip * 10**(-2));
+// console.log("fc:", fc, "Hz"); // radius_lip = 1cm の時 fc = 5411 Hz
+// hpf.set(fc);
+
+// for (let t=0; t<100; t++){
+//     u_in = glot.get_u_in(t, f0=150);
+//     u_out = tract.get_u_out(u_in);
+//     u_out = hpf.run(u_out);
+//     // console.log(u_out);
+//     // return u_out*150;
+// };
+
+//     // return (() => {  })();
+
+// // funcbeat
+// // return main();

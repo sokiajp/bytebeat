@@ -448,10 +448,11 @@ class Graph {
   }
   update(L, D){
     this.L = L.map(n => n.toFixed(2));
-    // this.A = D.map(n => n**2);
     this.D = D;
+    this.A = D.map(n => n**2);
     this.myLineChart.data.labels = this.L;
     this.myLineChart.data.datasets = [{label: 'D[cm]', data: this.D}];
+    // this.myLineChart.data.datasets = [{label: 'A[cm^2]', data: this.A}];
     this.myLineChart.update('none'); // 'none': アニメーション無効
   }
 }

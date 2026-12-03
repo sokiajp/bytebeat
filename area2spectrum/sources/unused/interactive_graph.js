@@ -2,7 +2,7 @@ class DrawAreaFunction {
   constructor(){
     this.canvas = document.querySelector('#area-chart');
     this.ctx = this.canvas.getContext('2d');
-    this.initial = new Array(22).fill(1);
+    this.initial = new Array(11).fill(1);
     this.areas = [...this.initial];
     this.active = -1;
     this.pad = { left: 54, right: 20, top: 18, bottom: 32 };
@@ -48,7 +48,7 @@ class DrawAreaFunction {
   pointerPosition(event) {
     const rect = this.canvas.getBoundingClientRect(); return { x: event.clientX - rect.left, y: event.clientY - rect.top, width: rect.width, height: rect.height };
   }
-  main(){
+  run(callback){
     this.canvas.addEventListener('pointerdown', event => {
       const p = this.pointerPosition(event);
       const closest = this.areas.map((v, i) => { const q = this.coords(i, v, p.width, p.height); return { i, d: Math.hypot(q.x - p.x, q.y - p.y) }; }).sort((a, b) => a.d - b.d)[0];
@@ -59,13 +59,27 @@ class DrawAreaFunction {
       const p = this.pointerPosition(event), graphHeight = p.height - this.pad.top - this.pad.bottom;
       this.areas[this.active] = Math.max(0, Math.min(this.maxArea, (p.height - this.pad.bottom - p.y) / graphHeight * this.maxArea)); this.draw();
     });
-    function release() { this.active = -1; this.draw(); }
-    this.canvas.addEventListener('pointerup', release); this.canvas.addEventListener('pointercancel', release);
-    document.querySelector('#reset').addEventListener('click', () => { this.areas = [...this.initial]; release(); });
-    new ResizeObserver(this.draw).observe(this.canvas);
+    const release = () =>  { 
+      this.active = -1;
+      this.draw(); 
+// console.log(this.areas);
+callback(this.areas);
+    };
+      // アロー関数だと thisを引き継ぐ
+      // function release だと引き継がない
+    this.canvas.addEventListener('pointerup', release);
+    this.canvas.addEventListener('pointercancel', release);
+    document.querySelector('#reset').addEventListener('click', () => { 
+      this.areas = [...this.initial]; 
+      release();
+    });
+    // new ResizeObserver(this.draw).observe(this.canvas);
+    
     this.draw();
   }
 }
 
-draw_area = new DrawAreaFunction();
-draw_area.main();
+function main(){
+  draw_area = new DrawAreaFunction();
+  draw_area.run();
+}

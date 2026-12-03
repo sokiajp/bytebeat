@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ja">
+    <head>
+        <meta charset="UTF-8">
+        <title>play sound</title>
+        <style>
+            body {
+                margin: 20px;
+                background: #FFF;
+            }
+        </style>
+    </head>
+    <body>
+        <p>play only</p>
+        <button id="start">再生</button>
+        <button id="stop">停止</button>
+
+        <script>
+            let audioContext;
+            let MyNode;
+            document.getElementById("start").addEventListener("click", async () => {
+                if (audioContext) {
+                    await audioContext.suspend();
+                }
+                audioContext = new AudioContext();
+                await audioContext.audioWorklet.addModule("play_only.js");
+
+                MyNode = new AudioWorkletNode(audioContext, "MyAudioWorklet");
+                MyNode.connect(audioContext.destination);
+                await audioContext.resume();
+            })
+
+            document.getElementById("stop").addEventListener("click", async () => {
+                if (audioContext) {await audioContext.suspend();}
+            })
+        </script>
+    </body>
+</html>
