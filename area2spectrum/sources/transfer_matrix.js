@@ -24,7 +24,6 @@ class Transfer{
         const H = math.divide(1, math.add(d, math.multiply(c, Zl)) );
         return H;
     }
-
     draw_chart(x, y){
         x = x.map(n => n.toFixed(2));
         y = y.map(n => n.toFixed(2));
@@ -35,13 +34,14 @@ class Transfer{
                 labels: x,
                 // datasets:{data: y}
                 datasets:[{
-                    label: "20*log_10 |H(f)|", 
+                    label: "|H(f)| [dB]", 
                     data: y,
                     pointRadius: 0
                 }],
-
             },   
             options: {
+                animation: false,
+                responsive: false,
                 scale: {
                     y: {min: -15, max: 25}
                 },
@@ -58,13 +58,9 @@ class Transfer{
     }
     draw_gain(area){
         const fs = 48000;
-
-
-
         const T = 1 / fs;
         const f_max = fs/4;
         const N = 1000;
-
 
         let H_abs_list = [];
         let f_list = [];
@@ -86,20 +82,65 @@ class Transfer{
             this.draw_chart(f_list, H_abs_list.map(n=>20*math.log10(n)));
         }
         // this.draw_chart(f_list, H_abs_list);
+        this.display_formants();
+    }
+    display_formants(){
+        const formants = this.get_formants();
+
+        let F = [0,0];
+        F[0] = document.getElementById("F1");
+        F[1] = document.getElementById("F2");
+
+        F[0].textContent = "-";
+        F[1].textContent = "-";
+
+        for (let i=0; i<formants.length; i++){
+            if (i==2) break;
+            F[i].textContent = formants[i].x;
+        }
+    }
+    get_formants(){
+        const f = this.chart.data.labels.map(n=>Number(n));
+        const H = this.chart.data.datasets[0].data.map(n=>Number(n));
+        const formants = this.get_local_max(f, H);
+        return formants;
+    }
+    get_local_max(x, y){
+        // 極大値を得る
+        // これだと等しい時に間違う
+        let local_max = [];
+        let flag = false;
+        let cur;
+        let pre = y[0]
+
+        for (let i = 1; i < y.length; i++) {
+            cur = y[i];
+            if (cur > pre) flag = true;
+            if (cur < pre) {
+                if (flag) {
+                    // 上がって下がった
+                    local_max.push({ x: x[i-1], y: y[i-1] });
+                    // console.log(y[i-2],y[i-1],y[i])
+                }
+                flag = false;
+            }
+            // cur == pre なら　フラグの状態を維持
+            pre = cur;
+        }
+        return local_max
     }
 }
 
 function main(){
-const area = [
-    // 2, 1
-    0.36,0.36,0.36,1.21,1.21,
-    0.39,0.34,0.4,0.59,0.95,
-    1.52,2.29,3.23,4.2,5.05,
-    5.63,5.82,5.59,4.78,2.25,
-    2.25,2.25
-];
-// const area = d.map(n=>n**2);
-transfer = new Transfer();
-transfer.draw_gain(area);
-
+    const area = [
+        // 2, 1
+        0.36,0.36,0.36,1.21,1.21,
+        0.39,0.34,0.4,0.59,0.95,
+        1.52,2.29,3.23,4.2,5.05,
+        5.63,5.82,5.59,4.78,2.25,
+        2.25,2.25
+    ];
+    // const area = d.map(n=>n**2);
+    const transfer = new Transfer();
+    transfer.draw_gain(area);
 }

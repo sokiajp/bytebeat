@@ -22,6 +22,8 @@ class InteractiveChart{
                 }]
             },
             options: {
+                animation: false,
+                responsive: false, // defaultでtrue: 画面サイズをウェブ画面の最大幅にする
                 scales: {
                     //   x: {type: 'linear', min: -0.5,max: 4.5},
                     y: {min: 0,max: 6}

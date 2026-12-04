@@ -1,3 +1,5 @@
+export { Glottis, main };
+
 class BiquadFilter {
     // ref https://webaudio.github.io/Audio-EQ-Cookbook/audio-eq-cookbook.html
     constructor(fs = 48000) {
@@ -250,7 +252,8 @@ class Tract {
     }
 }
 
-export function main(area){
+function main(area){
+// function main(area){
     const fs = 48000;
     const glot = new Glottis(fs);
     const LF_param = glot.get_LF_param(0.4);
@@ -274,6 +277,7 @@ export function main(area){
         return u_out*150;
     };
 }
+
 
 // const fs = 48000;
 // const area = [
@@ -311,3 +315,4 @@ export function main(area){
 
 // // funcbeat
 // // return main();
+
