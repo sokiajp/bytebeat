@@ -140,6 +140,22 @@ class Glottis {
             }
         }
         
+        
+        // 直流成分の除去 をするとクリップ音が鳴る
+
+        // 音圧レベル実効値(二乗平均平方根)を一定にする
+        let data = u_in_normalized;
+        const sum = data.reduce((acc, cur) => acc + cur, 0);
+        const average =  sum / data.length;
+        data = data.map((n) => n - average);
+
+        const targetRMS = 0.3;
+        const RMS = Math.sqrt(
+            data.reduce((acc, cur) => acc + cur ** 2, 0) / data.length
+        );
+        const gain = targetRMS / RMS;
+        u_in_normalized = u_in_normalized.map(x => x * gain);
+
         this.u_in_normalized = u_in_normalized;
     }
 
@@ -256,7 +272,7 @@ function main(area){
 // function main(area){
     const fs = 48000;
     const glot = new Glottis(fs);
-    const LF_param = glot.get_LF_param(0.4);
+    const LF_param = glot.get_LF_param(0.6);
     glot.setup(LF_param);
     const tract = new Tract(area.length);
     tract.set_area(area);
@@ -274,7 +290,8 @@ function main(area){
         const u_in = glot.get_u_in(t, 150);
         let u_out = tract.get_u_out(u_in);
         u_out = hpf.run(u_out);
-        return u_out*150;
+        // return u_in;
+        return u_out * 30;
     };
 }
 

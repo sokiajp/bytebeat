@@ -15,14 +15,26 @@
   <body>
     <p>core</p>
 
-    <canvas id="interactive_chart" style="width:500px"></canvas>
+    <button id="start">再生</button>
+    <button id="stop">停止</button>
+    
+    
+    <canvas id="u_out_spectrum" style="width:500px"></canvas>
+    <canvas id="fft" style="width:500px"></canvas>
     <canvas id="myChart" style="width:500px"></canvas>
+    <canvas id="waveform" style="width:500px"></canvas>
+
+    <canvas id="interactive_chart" style="width:500px"></canvas>
+    <canvas id="HPF_chart" style="width:500px"></canvas>
+
+
     F1: <output id="F1"></output> Hz,
     F2: <output id="F2"></output> Hz
     <p> Rd
-      <input id="Rd_slider" type="range" min="0.1" max="0.9" step="0.01" value="0.5">
+      <input id="Rd_slider" type="range" min="0.1" max="0.9" step="0.1" value="0.6">
       <input id="Rd_number" type="number">
     </p>
+    <button type="button" id="update_bottun">更新</button>
     <canvas id="chart_u_in" style="width:500px"></canvas>
     <canvas id="chart_u_in_fft" style="width:500px"></canvas>
     <canvas id="chart_u_in_fft_slope" style="width:500px"></canvas>
@@ -31,6 +43,8 @@
     <script type="module">
       import {DisplayUGlot} from "./display_u_glot.js"
       import {set_slider} from "./slider.js"
+      import {play_audio} from "./play_audio.js"
+      import {get_line_chart} from "./Mychart.js"
       
       const area = [
           // 1,1,1,1
@@ -41,22 +55,63 @@
           2.25,2.25
       ];
 
+      // transfer function
       const transfer = new Transfer();
       transfer.draw_gain(area);
 
+      // area
       const area_graph = new InteractiveChart(area);
       area_graph.run((area)=>transfer.draw_gain(area));
       
-      // const Rd = 0.5;
-      // set_slider("Rd",()=>{});
-      const Rd = set_slider("Rd",()=>{});
+      // u_glot
+      const Rd_slider = set_slider("Rd",(Rd)=>{
+        display_u_glot.update_charts(Rd);
+      });
+      let Rd = Rd_slider.value;
+      const display_u_glot = new DisplayUGlot();
+      display_u_glot.display_charts(Rd);
 
-      // const Rd = set_slider("Rd", (Rd)=>{
-      const display_u_glot = new DisplayUGlot(Rd);
-      display_u_glot.display_wave("chart_u_in");
-      display_u_glot.display_spectrum("chart_u_in_fft");
-      display_u_glot.display_spectrum_slope("chart_u_in_fft_slope");
-      // });
+      // HPF
+      const area_lip = area[area.length-1];
+      const radius_lip = Math.sqrt(area_lip / Math.PI);
+      const fc = 340 / (2 * Math.PI * radius_lip * 10**(-2));
+      const fs = 48000;
+console.log(fc);
+      const freq = Array.from({length: fs/2}, (_, i) => i);
+      let HPF_gain = freq;
+      HPF_gain = HPF_gain.map(f => f / Math.sqrt(f**2 + fc**2));
+      const HPF_level = HPF_gain.map(n=>20 * Math.log10(n));
+      const HPF_chart = get_line_chart(freq, HPF_level, "HPF_chart", "HPF_chart");
+      HPF_chart.options.scales.x.type = "logarithmic";
+      // HPF_chart.options.scales.y.type = "logarithmic";
+      HPF_chart.update();
+
+      // 理論 u_out スペクトル
+      let u_out_ideal = [];
+      const f0 = 150;
+      const fn = Array.from({length: fs/4/f0}, (_, i) => i * f0);
+      
+      for (let i=0; i<fs/4 / f0; i++){
+      // for (let i=0; i<transfer.f.length; i++){
+        u_out_ideal.push(
+          display_u_glot.level[i] 
+          + transfer.H_level[i*f0] 
+          + HPF_level[i*f0]
+          // + 20*Math.log10(30)
+          + 20
+        );
+      }
+      const u_out_ideal_chart = get_line_chart(
+        fn, u_out_ideal, "u_out_spectrum", "u_out_ideal", null, [-100, 0]
+      );
+      // u_out_spectrum_chart.data.datasets[0].pointRadius = 3;
+      u_out_ideal_chart.update();
+      
+
+
+      // const update_bottun = document.getElementById("update_bottun");
+      // update_bottun.addEventListener("click",()=>{})
+      play_audio();
 
 
     </script>

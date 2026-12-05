@@ -1,5 +1,5 @@
-// function set_slider(slider_id, callback) {
-function set_slider(slider_id) {
+function set_slider(slider_id, callback = null) {
+// function set_slider(slider_id) {
     const slider = document.getElementById(slider_id + "_slider");
     const number = document.getElementById(slider_id + "_number");
     
@@ -11,16 +11,16 @@ function set_slider(slider_id) {
     // スライダー → 数値入力
     slider.addEventListener("input", () => {
         number.value = slider.value;
-        // callback(slider.value);
+        if (callback) callback(slider.value);
     });
 
     // 数値入力 → スライダー
     number.addEventListener("change", () => {
         slider.value = number.value = Number(number.value);
-        // callback(slider.value);
+        if (callback) callback(slider.value);
     });
 
-    return slider.value;
+    return slider;
 }
 
 

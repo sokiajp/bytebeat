@@ -10,6 +10,13 @@
         <canvas id="chart_u_in_fft" style="width:500px"></canvas>
         <canvas id="chart_u_in_fft_slope" style="width:500px"></canvas>
 
-    <!-- <script ></script> -->
+    <script type="module">
+        import {DisplayUGlot} from "./display_u_glot.js"
+            
+        const Rd = 0.5;
+        const display_u_glot = new DisplayUGlot();
+        display_u_glot.display_charts(Rd);
+        display_u_glot.update_charts(1);
+    </script>
   </body>
 </html>

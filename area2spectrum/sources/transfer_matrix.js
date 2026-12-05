@@ -54,13 +54,15 @@ class Transfer{
         y = y.map(n => n.toFixed(2));
         this.chart.data.labels = x;
         this.chart.data.datasets[0].data = y;
-        this.chart.update('none'); // 'none': アニメーション無効
+        this.chart.update();
+        // this.chart.update('none'); // 'none': アニメーション無効
     }
     draw_gain(area){
         const fs = 48000;
         const T = 1 / fs;
         const f_max = fs/4;
-        const N = 1000;
+        const N = f_max;
+        // const N = 1000;
 
         let H_abs_list = [];
         let f_list = [];
@@ -75,14 +77,17 @@ class Transfer{
             H_abs_list.push(math.abs(H));
         }
 
+        const H_level = H_abs_list.map(n=>20*math.log10(n));
         if (this.chart){
-            this.update_chart(f_list, H_abs_list.map(n=>20*math.log10(n)));
+            this.update_chart(f_list, H_level);
         }
         else{
-            this.draw_chart(f_list, H_abs_list.map(n=>20*math.log10(n)));
+            this.draw_chart(f_list, H_level);
         }
         // this.draw_chart(f_list, H_abs_list);
         this.display_formants();
+        this.f = f_list;
+        this.H_level = H_level;
     }
     display_formants(){
         const formants = this.get_formants();
