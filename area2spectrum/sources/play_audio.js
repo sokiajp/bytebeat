@@ -1,6 +1,6 @@
 import { get_line_chart } from "./Mychart.js";
 
-export function play_audio(){
+export function play_audio(u_out_ideal){
     let audioContext;
     let MyNode;
     let analyser;
@@ -10,14 +10,15 @@ export function play_audio(){
     const fft_size = 8192;
     const sample_size = fft_size;
 
+    const t = Array.from({length: sample_size}, (_, i) => i);
+    const waveform = new Float32Array(sample_size);
+
     const freq = Array.from(
                     {length: fft_size / 2},
                     (_, i) => i * fs / fft_size
                 )
     const spectrum = new Float32Array(fft_size / 2);
 
-    const t = Array.from({length: sample_size}, (_, i) => i);
-    const waveform = new Float32Array(sample_size);
 
     const waveChart = get_line_chart(
         t, waveform, "waveform", "u_out waveform", null, [-1, 1]
@@ -25,76 +26,26 @@ export function play_audio(){
         
     waveChart.options.scales.x.title = {display: true, text: "Sample"};
     waveChart.options.scales.y.title = {display: true, text: "Amp (Pa)"};
-    // waveChart.data.datasets[0].pointRadius = 0;
-    // waveChart.data.datasets[0].borderWidth = 1;
     waveChart.update()
 
 
-    // const waveChart = new Chart(
-    //     document.getElementById("waveform"),
-    //     {
-    //         type: "line",
-    //         data: {
-    //             labels: Array.from({length: N}, (_, i) => i),
-    //             datasets: [{
-    //                 data: waveform,
-    //                 pointRadius: 0,
-    //                 borderWidth: 1
-    //             }]
-    //         },
-    //         options: {
-    //             animation: false,
-    //             scales: {
-    //                 x: { title: {display: true, text: "Sample"} },
-    //                 y: { title: {display: true, text: "Amplitude"} }
-    //             }
-    //         }
-    //     }
-    // );
-
+    // ブラックマン窓で13.5dB低くなる
     const fftChart = get_line_chart(
-        freq, spectrum, "fft", "u_out spectrum", [0,freq.length/2], [-100, 0]
+        freq, spectrum, 
+        // "fft", "u_out spectrum", [0,freq.length/2], [-100, 0]
+        "fft", "u_out spectrum", null, [-120, 0]
     );
-        
-    // fftChart.options.scales.x.title = {display: true, text: "Frequency (Hz)"};
-    // fftChart.options.scales.y.title = {display: true, text: "Magnitude (dB)"};
-    // fftChart.data.datasets[0].pointRadius = 0;
-    // fftChart.data.datasets[0].borderWidth = 1;
-    fftChart.update()
 
-
-    // const fftChart = new Chart(
-    //     document.getElementById("fft"),
-    //     {
-    //         type: "line",
-    //         data: {
-    //             labels: Array.from(
-    //                 {length: fft_size / 2},
-    //                 (_, i) => i * fs / fft_size
-    //             ),
-    //             datasets: [{
-    //                 data: spectrum,
-    //                 pointRadius: 0,
-    //                 borderWidth: 1
-    //             }]
-    //         },
-    //         options: {
-    //             animation: false,
-    //             scales: {
-    //                 x: {
-    //                     // type: "logarithmic",
-    //                     max: 12000,
-    //                     title: {display: true, text: "Frequency (Hz)"}
-    //                 },
-    //                 y: {
-    //                     min: -100,
-    //                     max: 0,
-    //                     title: {display: true, text: "Magnitude (dB)"}
-    //                 }
-    //             }
-    //         }
-    //     }
-    // );
+    // 理論値を実測値と同時に表示
+    fftChart.data.datasets.push({
+            label: "ideal", 
+            data: u_out_ideal,
+            pointRadius: 0,
+            borderWidth: 1,
+            borderColor: '#FF0000',
+    });
+    fftChart.options.scales.x.type = "linear";
+    fftChart.update();
 
 
     function update(){
@@ -103,25 +54,22 @@ export function play_audio(){
         analyser.getFloatTimeDomainData(waveform);
         analyser.getFloatFrequencyData(spectrum);
 
-        waveChart.update("none");
-        fftChart.update("none");
+        waveChart.update();
+        fftChart.update();
 
         animationId = requestAnimationFrame(update);
     }
 
-    document.getElementById("start").addEventListener("click", async () => {
+    const start_button = document.getElementById("start");
+    start_button.addEventListener("click", async () => {
         if (audioContext) {
             await audioContext.close();
             cancelAnimationFrame(animationId);
         }
-
         audioContext = new AudioContext();
-
         await audioContext.audioWorklet.addModule("MyAudioWorklet.js");
-
         MyNode = new AudioWorkletNode(audioContext, "MyAudioWorklet");
 
-        // AnalyserNode
         analyser = audioContext.createAnalyser();
         analyser.fftSize = fft_size;
         analyser.smoothingTimeConstant = 0;
@@ -134,7 +82,8 @@ export function play_audio(){
         update();
     });
 
-    document.getElementById("stop").addEventListener("click", async () => {
+    const stop_button = document.getElementById("stop");
+    stop_button.addEventListener("click", async () => {
         if (audioContext) {
             await audioContext.suspend();
             cancelAnimationFrame(animationId);

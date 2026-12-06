@@ -292,6 +292,7 @@ function main(area){
         u_out = hpf.run(u_out);
         // return u_in;
         return u_out * 30;
+        // return Math.sin(2*Math.PI*150*t);
     };
 }
 

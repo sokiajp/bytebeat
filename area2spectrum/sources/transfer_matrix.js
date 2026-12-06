@@ -1,3 +1,5 @@
+// import mathjs ?
+
 class Transfer{
     // constructor(){}
     calcH(area, omega, T, rg, rl) {
@@ -6,10 +8,22 @@ class Transfer{
             // 右向きの進行波 は exp(-jkx) のため、 減衰率は正
         const _cosh = math.cosh(math.complex(alpha, omega * T));
         let _sinh = math.sinh(math.complex(alpha, omega * T));
+
+
+        // glot の行列が初期値
+        // const Zg = 1 / area[0] * (1-rg) / (1+rg);
+        // let M_all = math.matrix([
+        //     [_cosh, math.multiply(_sinh, Zg)],
+        //     [math.divide(_sinh, Zg), _cosh]
+        // ]);
+
         let M_all = math.matrix([
             [math.complex(1, 0), math.complex(0, 0)],
             [math.complex(0, 0), math.complex(1, 0)]
         ]);
+
+
+
         for (let i = 0; i < area.length; i++) {
             const Z = 1 / area[i];
             const M = math.matrix([
@@ -24,6 +38,21 @@ class Transfer{
         const H = math.divide(1, math.add(d, math.multiply(c, Zl)) );
         return H;
     }
+    // f0 を入力に倍音(0次から)のゲインを返す
+    get_harmonics_gain(area, f0, f_max=48000/2, T=1/48000, rg=-0.75, rl=-0.85){
+        let gain = [];
+        const N = f_max / f0;
+        for (let i=0; i<N; i++){
+            const f = i * f0;
+            const omega = 2 * Math.PI * f;
+            const H = this.calcH(area, omega, T, rg, rl);
+            // const H = this.calcH([1], omega, T, -0.75, -0.85);
+            const val = 20*math.log10( math.abs(H) );
+            gain.push(val);
+        }
+        return gain;
+    }
+
     draw_chart(x, y){
         x = x.map(n => n.toFixed(2));
         y = y.map(n => n.toFixed(2));
@@ -43,7 +72,7 @@ class Transfer{
                 animation: false,
                 responsive: false,
                 scale: {
-                    y: {min: -15, max: 25}
+                    y: {min: -10, max: 25}
                 },
                 plugins: {dragData: false}
             }
@@ -61,8 +90,7 @@ class Transfer{
         const fs = 48000;
         const T = 1 / fs;
         const f_max = fs/4;
-        const N = f_max;
-        // const N = 1000;
+        const N = 1000; // f_max=12000 だと処理が重い
 
         let H_abs_list = [];
         let f_list = [];

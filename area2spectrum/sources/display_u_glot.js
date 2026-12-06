@@ -3,9 +3,9 @@ import {Glottis} from "./KL_model_modified.js";
 import {fft, util} from 'https://cdn.jsdelivr.net/npm/fft-js@0.0.12/+esm';
 
 class DisplayUGlot{
-    constructor(n = 2**10){
+    constructor(N = 2**10){
         // u_in の分析
-        this.wave_sample_num = n;
+        this.wave_sample_num = N;
         this.t = [...Array(this.wave_sample_num).keys()] 
         this.glot = new Glottis();
     }
@@ -18,11 +18,10 @@ class DisplayUGlot{
         // u_glot_fft
         const phasors = fft(this.u_in);
         this.f = util.fftFreq(phasors, this.wave_sample_num);
-        const mag = util.fftMag(phasors);
-        this.level = mag.map(
-            // n => 20 * Math.log10(n / this.wave_sample_num)
-            n => 20 * Math.log10(n / this.wave_sample_num)
-        );
+        let mag = util.fftMag(phasors);
+        mag = mag.map(n => n / (this.wave_sample_num/2) )
+            // 正の周波数の数で割る
+        this.level = mag.map( n => 20 * Math.log10(n) );
         // this.level[0] = null;
             // 直流成分が低すぎるから見やすいように消しておく
 
