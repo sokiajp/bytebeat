@@ -20,7 +20,7 @@
     <!-- <button type="button" id="update_bottun">更新</button> -->
     
     
-    <canvas id="u_out_spectrum" style="width:500px"></canvas>
+    <!-- <canvas id="u_out_spectrum" style="width:500px"></canvas> -->
     <canvas id="fft" style="width:500px"></canvas>
     <canvas id="myChart" style="width:500px"></canvas>
 <p>伝達関数 は r_g = -1 で計算</p>
@@ -78,7 +78,7 @@
       const radius_lip = Math.sqrt(area_lip / Math.PI);
       const fc = 340 / (2 * Math.PI * radius_lip * 10**(-2));
       const fs = 48000;
-console.log(fc);
+// console.log(fc);
       const freq = Array.from({length: fs/2}, (_, i) => i);
       let HPF_gain = freq;
       HPF_gain = HPF_gain.map(f => f / Math.sqrt(f**2 + fc**2));
@@ -106,19 +106,19 @@ console.log(fc);
 
         );
       }
-      const u_out_ideal_chart = get_line_chart(
-        fn, u_out_ideal, "u_out_spectrum", "u_out_ideal", 
-        null, [-120, 0]
-      );
-      // u_out_spectrum_chart.data.datasets[0].pointRadius = 3;
-      u_out_ideal_chart.update();
+      // const u_out_ideal_chart = get_line_chart(
+      //   fn, u_out_ideal, "u_out_spectrum", "u_out_ideal", 
+      //   null, [-120, 0]
+      // );
+      // // u_out_spectrum_chart.data.datasets[0].pointRadius = 3;
+      // u_out_ideal_chart.update();
       
       // const update_bottun = document.getElementById("update_bottun");
       // update_bottun.addEventListener("click",()=>{})
 
     // 音声出力
-    const u_out_ideal_display = u_out_ideal.map((val, i) => {return {x:i*f0, y:val-13}});
-    play_audio(u_out_ideal_display);
+    u_out_ideal = u_out_ideal.map((val, i) => {return {x:i*f0, y:val-13}});
+    play_audio(u_out_ideal);
 
     </script>
   </body>
