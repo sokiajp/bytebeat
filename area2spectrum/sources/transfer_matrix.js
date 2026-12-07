@@ -12,27 +12,35 @@ class Transfer{
         const f_max = fs/4;
         const decay = 0.99;
         const alpha = - math.log(decay);
-        this._tanh = new Float64Array(freq_num); // complex
-        this._cosh = new Float64Array(freq_num);
+        // Float64Array は早いが実数のみ
+        const _tanh = new Array(freq_num);
+        const _cosh = new Array(freq_num);
         const d_omega = 2 * Math.PI * f_max / freq_num;
         for (let i=0; i<freq_num; i++){
             const theta = math.complex(alpha, d_omega * i * T);
-            this._cosh[i] = math.cosh(theta);
-            this._tanh[i] = math.tanh(theta);
-        
-        console.log(this._cosh[i], math.cosh(theta));
+            _cosh[i] = math.cosh(theta);
+            _tanh[i] = math.tanh(theta);
+            // console.log(this._cosh[i], math.cosh(theta));
         }
-        this.freq_num = freq_num;
-
 
         const N = tube_num_buffer;
-        this._cosh_n = this._cosh.map(val => math.pow(val, N));
-        this._tanh_k = new Float64Array(this.freq_num * (N+1));
-        for (let k=0; k<=N; k++){
-            this._tanh_k[this.freq_num * k] = this._tanh.map(val => math.pow(val, k));
-        }
-        
+        const _cosh_n_comp = _cosh.map(val => math.pow(val, N));
+        this._cosh_n_re = new Float64Array(math.re(_cosh_n_comp));
+        this._cosh_n_im = new Float64Array(math.im(_cosh_n_comp));
 
+        this._tanh_k_re = new Float64Array(freq_num * (N+1));
+        this._tanh_k_im = new Float64Array(freq_num * (N+1));
+
+        for (let i=0; i<freq_num; i++){
+            for (let k=0; k<=N; k++){
+                const val = math.pow(_tanh[i], k);
+                this._tanh_k_re[freq_num*k + i] = math.re(val);
+                this._tanh_k_im[freq_num*k + i] = math.im(val);
+                // console.log(math.re(val));
+            }
+        }
+        // console.log(this._tanh_k_im);
+        this.freq_num = freq_num;
     }
     set_coefficient(area, rl=-0.85){ // rg=-1
         let c = [0];
@@ -69,31 +77,41 @@ class Transfer{
         }
         this.tube_num = N;
     }
+    my_comp_mul(x_re, x_im, y_re, y_im){
+        return [
+            x_re * y_re - x_im * y_im, 
+            x_re * y_im - x_im * y_re
+        ];
+    }
 
     get_transfer_function_light(){
         // H(omega) = 1/(d+cZl) 
         // = 1 / ( _cosh_n(omega) * sum(coef_k * _tanh_k(omega)) ) 
         // = 1 / ( _cosh_n(omega) * inner_prod(omega) )
-        this.H = new Float64Array(this.freq_num);
-        if(true){
+        // const H_inv_re = new Float64Array(this.freq_num);
+        // const H_inv_im = new Float64Array(this.freq_num);
+        const gain = new Float64Array(this.freq_num);
         for (let i=0; i<this.freq_num; i++){
-            let inner_prod = 0;
+            let inner_prod_re = 0;
+            let inner_prod_im = 0;
             for (let k=0; k<=this.tube_num; k++){
-                inner_prod = math.add(inner_prod, 
-                    math.multiply(
-                        this.coef[k],  this._tanh_k[k*this.freq_num + i]
-                    )
-                );
+                inner_prod_re += this.coef[k] * this._tanh_k_re[k*this.freq_num + i];
+                inner_prod_im += this.coef[k] * this._tanh_k_im[k*this.freq_num + i];
             }
             // inner_prod = math.dot(this.coef);
                 // math.dot(a,b) : aの複素共役で内積をとる
             // this.H[i] = 1 / (this._cosh_n[i] * inner_prod);
-            this.H[i] = math.divide(1, 
-                math.multiply(this._cosh_n[i], inner_prod)
+            
+            const [H_inv_re, H_inv_im] = this.my_comp_mul(
+                this._cosh_n_re[i], this._cosh_n_im[i], 
+                inner_prod_re, inner_prod_im
             );
+            gain[i] = -10 * math.log10(H_inv_re**2 + H_inv_im **2);
+
             // console.log(this._cosh_n[i], inner_prod);
         }
-        }
+        return gain;
+        // const H_inv = H_inv_re
         // this.H = this._cosh_n.map(n=>math.divide(1, n));
         // const inner_prod = this._cosh_n.map(n=>math.divide(1, n));
         // console.log(this.H);
@@ -271,7 +289,7 @@ function main(){
         5.63,5.82,5.59,4.78,2.25,
         2.25,2.25
     ];
-        const N = 10; // f_max=12000 だと処理が重い
+    const N = 1000; // f_max=12000 だと処理が重い
     const transfer = new Transfer();
     // time_start = performance.now();
     // console.log("start_old");
@@ -310,7 +328,7 @@ function main(){
     console.log("end time: ", time_end - time_start, "ms");
     time_start = performance.now();
     // console.log(transfer.coef);
-    transfer.get_transfer_function_light();
+    const gain = transfer.get_transfer_function_light();
     time_end = performance.now();
     console.log("end time: ", time_end - time_start, "ms");
 
@@ -326,9 +344,7 @@ function main(){
         const f = i * df;
         f_list.push(f);
     }
-    const y = transfer.H.map(n=>20*math.log10(math.abs(n)));
-    // console.log(transfer.H);
-    transfer.draw_chart(f_list, y);
+    transfer.draw_chart(f_list, gain);
 }
 
 export {Transfer, main};
