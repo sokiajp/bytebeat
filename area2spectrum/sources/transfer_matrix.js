@@ -1,7 +1,105 @@
-// import mathjs ?
+import Chart from "https://esm.sh/chart.js/auto";
+import { create, all } from "https://esm.sh/mathjs";
+const math = create(all);
 
 class Transfer{
-    // constructor(){}
+    // 最後に周波数を代入する. Tが等間隔
+    set_freq_parameter(freq_num=1000, T=1/48000, tube_num_buffer=25){
+        // N = 10000 で 10ms (全体の10/300 = 1/30) 
+        // Float64Array で 計算が 代入と同等の時間になり、約1/10 の 37ms になった
+        // tube_num は過剰でもいい (25とか) (使わなくてもよいから)
+        const fs = 48000;
+        const f_max = fs/4;
+        const decay = 0.99;
+        const alpha = - math.log(decay);
+        this._tanh = new Float64Array(freq_num); // complex
+        this._cosh = new Float64Array(freq_num);
+        const d_omega = 2 * Math.PI * f_max / freq_num;
+        for (let i=0; i<freq_num; i++){
+            const theta = math.complex(alpha, d_omega * i * T);
+            this._cosh[i] = math.cosh(theta);
+            this._tanh[i] = math.tanh(theta);
+        
+        console.log(this._cosh[i], math.cosh(theta));
+        }
+        this.freq_num = freq_num;
+
+
+        const N = tube_num_buffer;
+        this._cosh_n = this._cosh.map(val => math.pow(val, N));
+        this._tanh_k = new Float64Array(this.freq_num * (N+1));
+        for (let k=0; k<=N; k++){
+            this._tanh_k[this.freq_num * k] = this._tanh.map(val => math.pow(val, k));
+        }
+        
+
+    }
+    set_coefficient(area, rl=-0.85){ // rg=-1
+        let c = [0];
+        let d = [1];
+        // for (let n=0; n<this.tube_num; n++){
+        for (let n=0; n<area.length; n++){
+            const c_next = [];
+            const d_next = [];
+            for (let k=0; k<=n+1; k++){
+                const c_cur = c[k] ?? 0; // 範囲外なら0
+                const d_cur = d[k] ?? 0;
+                // 偶奇で分けなくてもいい
+                    // ただ計算量が2倍になる
+                c_next[k] = (c[k] ?? 0) + (d[k-1] ?? 0) * area[n];
+                    // /Zn
+                d_next[k] = (d[k] ?? 0) + (c[k-1] ?? 0) / area[n];
+                    // *Zn
+            }
+            c = c_next;
+            d = d_next;
+        }
+        // c_k^(area.length), d_k^(area.length)  (0<= k <= n) を返す
+        // this.c = c;
+        // this.d = d;
+        const N = area.length;
+        const Zl = 1 / area[area.length-1] * (1 + rl) / (1 - rl);
+        this.coef = new Float64Array(N+1);
+        for (let i=0; i<=N; i++){
+            if (i%2 == 0){
+                this.coef[i] = d[i];
+            } else {
+                this.coef[i] = c[i] * Zl;
+            }
+        }
+        this.tube_num = N;
+    }
+
+    get_transfer_function_light(){
+        // H(omega) = 1/(d+cZl) 
+        // = 1 / ( _cosh_n(omega) * sum(coef_k * _tanh_k(omega)) ) 
+        // = 1 / ( _cosh_n(omega) * inner_prod(omega) )
+        this.H = new Float64Array(this.freq_num);
+        if(true){
+        for (let i=0; i<this.freq_num; i++){
+            let inner_prod = 0;
+            for (let k=0; k<=this.tube_num; k++){
+                inner_prod = math.add(inner_prod, 
+                    math.multiply(
+                        this.coef[k],  this._tanh_k[k*this.freq_num + i]
+                    )
+                );
+            }
+            // inner_prod = math.dot(this.coef);
+                // math.dot(a,b) : aの複素共役で内積をとる
+            // this.H[i] = 1 / (this._cosh_n[i] * inner_prod);
+            this.H[i] = math.divide(1, 
+                math.multiply(this._cosh_n[i], inner_prod)
+            );
+            // console.log(this._cosh_n[i], inner_prod);
+        }
+        }
+        // this.H = this._cosh_n.map(n=>math.divide(1, n));
+        // const inner_prod = this._cosh_n.map(n=>math.divide(1, n));
+        // console.log(this.H);
+    }
+
+    // 周波数ごとに計算する. Tが等間隔
     calcH(area, omega, T, rg, rl) {
         const decay = 0.99;
         const alpha = - math.log(decay);
@@ -21,8 +119,6 @@ class Transfer{
             [math.complex(1, 0), math.complex(0, 0)],
             [math.complex(0, 0), math.complex(1, 0)]
         ]);
-
-
 
         for (let i = 0; i < area.length; i++) {
             const Z = 1 / area[i];
@@ -56,7 +152,7 @@ class Transfer{
     draw_chart(x, y){
         x = x.map(n => n.toFixed(2));
         y = y.map(n => n.toFixed(2));
-        let ctx = document.getElementById("myChart");
+        let ctx = document.getElementById("H_chart");
         this.chart = new Chart(ctx, {
             type: 'line',
             data: {
@@ -165,6 +261,8 @@ class Transfer{
 }
 
 function main(){
+    let time_start;
+    let time_end;
     const area = [
         // 2, 1
         0.36,0.36,0.36,1.21,1.21,
@@ -173,7 +271,64 @@ function main(){
         5.63,5.82,5.59,4.78,2.25,
         2.25,2.25
     ];
-    // const area = d.map(n=>n**2);
+        const N = 10; // f_max=12000 だと処理が重い
     const transfer = new Transfer();
-    transfer.draw_gain(area);
+    // time_start = performance.now();
+    // console.log("start_old");
+
+    //     const fs = 48000;
+    //     const T = 1 / fs;
+    //     const f_max = fs/4;
+
+    //     let H_abs_list = [];
+    //     let f_list = [];
+        
+    //     for (let i=0; i<N; i++){
+    //         const df = f_max / N;
+    //         const f = i * df;
+    //         f_list.push(f);
+    //         const omega = 2 * Math.PI * f;
+    //         const H = transfer.calcH(area, omega, T, -0.75, -0.85);
+    //         // const H = this.calcH([1], omega, T, -0.75, -0.85);
+    //         // H_abs_list.push(math.abs(H));
+    //     }
+    // console.log("end_old");
+    // time_end = performance.now();
+    // console.log("end time: ", time_end - time_start, "ms");
+    console.log("start");
+    time_start = performance.now();
+
+    // const transfer = new Transfer();
+    transfer.set_freq_parameter(N);
+
+    time_end = performance.now();
+    console.log("end time: ", time_end - time_start, "ms");
+    time_start = performance.now();
+
+    transfer.set_coefficient(area);
+    time_end = performance.now();
+    console.log("end time: ", time_end - time_start, "ms");
+    time_start = performance.now();
+    // console.log(transfer.coef);
+    transfer.get_transfer_function_light();
+    time_end = performance.now();
+    console.log("end time: ", time_end - time_start, "ms");
+
+
+    
+    const fs = 48000;
+    const f_max = fs/4;
+
+    let f_list = [];
+    
+    for (let i=0; i<N; i++){
+        const df = f_max / N;
+        const f = i * df;
+        f_list.push(f);
+    }
+    const y = transfer.H.map(n=>20*math.log10(math.abs(n)));
+    // console.log(transfer.H);
+    transfer.draw_chart(f_list, y);
 }
+
+export {Transfer, main};

@@ -1,4 +1,5 @@
-const Chart = window.Chart;
+import Chart from "https://esm.sh/chart.js/auto";
+import dragDataPlugin from "https://esm.sh/chartjs-plugin-dragdata";
 
 class InteractiveChart{
     constructor(initial_araa){
@@ -46,3 +47,5 @@ class InteractiveChart{
 
 // const ch = new InteractiveChart(initial_araa=[1,2,3,2,3]);
 // ch.run((area)=>console.log(area))
+
+export {InteractiveChart};

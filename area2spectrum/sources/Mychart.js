@@ -1,4 +1,5 @@
-import {Chart} from "https://code4fukui.github.io/Chart-es/Chart.js"
+// import {Chart} from "https://code4fukui.github.io/Chart-es/Chart.js"
+import Chart from "https://esm.sh/chart.js/auto";
 // "https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js";
 // "https://cdn.jsdelivr.net/npm/chartjs-plugin-dragdata"
 

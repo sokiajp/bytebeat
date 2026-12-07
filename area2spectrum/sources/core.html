@@ -3,26 +3,19 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-dragdata"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/15.3.0/math.min.js"></script>
-    <script src="transfer_matrix.js"></script>
-    <script src="interactive_chart.js"></script>
-    
   </head>
 
   <body>
     <p>core</p>
+    <p>入力パラメータ: f0, Rd(間接的にTa,Tp,Te), area(間接的にarea_lipによるHPFのfc), rg , rl</p>
 
     <button id="start">再生</button>
     <button id="stop">停止</button>
-    <!-- <button type="button" id="update_bottun">更新</button> -->
-    
+    <!-- <button type="button" id="update_bottun">更新</button> -->    
     
     <!-- <canvas id="u_out_spectrum" style="width:500px"></canvas> -->
     <canvas id="fft" style="width:500px"></canvas>
-    <canvas id="myChart" style="width:500px"></canvas>
+    <canvas id="H_chart" style="width:500px"></canvas>
 <p>伝達関数 は r_g = -1 で計算</p>
     <canvas id="interactive_chart" style="width:500px"></canvas>
 
@@ -43,6 +36,8 @@
 
 
     <script type="module">
+      import {Transfer} from "./transfer_matrix.js"
+      import {InteractiveChart} from "./interactive_chart.js"
       import {DisplayUGlot} from "./display_u_glot.js"
       import {set_slider} from "./slider.js"
       import {play_audio} from "./play_audio.js"
@@ -101,11 +96,10 @@
           + harmonics_gain[i] 
           + HPF_level[i*f0]
           + 20*Math.log10(30)
-          // const blackman_window_average = 0.42;
-          // const correction = 20*Math.log10(blackman_window_average);
 
         );
       }
+      // u_out_idealの単独グラフ表示
       // const u_out_ideal_chart = get_line_chart(
       //   fn, u_out_ideal, "u_out_spectrum", "u_out_ideal", 
       //   null, [-120, 0]
@@ -113,12 +107,11 @@
       // // u_out_spectrum_chart.data.datasets[0].pointRadius = 3;
       // u_out_ideal_chart.update();
       
-      // const update_bottun = document.getElementById("update_bottun");
-      // update_bottun.addEventListener("click",()=>{})
 
-    // 音声出力
-    u_out_ideal = u_out_ideal.map((val, i) => {return {x:i*f0, y:val-13}});
-    play_audio(u_out_ideal);
+      // 音声出力
+      const correction = -13;
+      u_out_ideal = u_out_ideal.map((val, i) => {return {x:i*f0, y:val+correction}});
+      play_audio(u_out_ideal);
 
     </script>
   </body>
