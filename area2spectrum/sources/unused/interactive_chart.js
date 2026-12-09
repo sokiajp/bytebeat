@@ -31,8 +31,9 @@ class InteractiveChart{
                 },
                 plugins: {
                     dragData: {
-                        round: 2,//四捨五入                
-                        onDragEnd: (event, datasetIndex, index, value)=> {
+                        round: 2,//四捨五入
+                        onDrag: (event, datasetIndex, index, value) => {
+                        // onDragEnd: (event, datasetIndex, index, value)=> {
                             const area = this.chart.data.datasets[datasetIndex].data;
                             // console.log(area);
                             callback_on_drag_end(area);

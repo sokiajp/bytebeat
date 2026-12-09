@@ -2,6 +2,7 @@
 import Chart from "https://esm.sh/chart.js/auto";
 // "https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js";
 // "https://cdn.jsdelivr.net/npm/chartjs-plugin-dragdata"
+import dragDataPlugin from "https://esm.sh/chartjs-plugin-dragdata";
 
 // export class MyChart{
 export function get_line_chart(x, y, chart_id, title, x_range=null, y_range=null){

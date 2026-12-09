@@ -7,27 +7,43 @@
 
   <body>
     <p>core</p>
-    <p>入力パラメータ: f0, Rd(間接的にTa,Tp,Te), area(間接的にarea_lipによるHPFのfc), rg , rl</p>
+    <p>入力パラメータ: f0, Rd(間接的にTa,Tp,Te), area(間接的にarea_lipによるradiationのfc), rg , rl, area length</p>
+    <p>T</p>
 
     <button id="start">再生</button>
     <button id="stop">停止</button>
     <!-- <button type="button" id="update_bottun">更新</button> -->    
-    
+    <div> f0: 
+      <input id="f0_slider" type="range" min="100" max="300" step="1" value="150">
+      <input id="f0_number" type="number">
+    </div>    
+    <div> rg: 
+      <input id="rg_slider" type="range" min="-1" max="-0.5" step="0.01" value="-0.75">
+      <input id="rg_number" type="number">
+    </div>
+    <div> rl: 
+      <input id="rl_slider" type="range" min="-1" max="-0.5" step="0.01" value="-0.85">
+      <input id="rl_number" type="number">
+    </div>    
     <!-- <canvas id="u_out_spectrum" style="width:500px"></canvas> -->
     <canvas id="fft" style="width:500px"></canvas>
     <canvas id="H_chart" style="width:500px"></canvas>
-<p>伝達関数 は r_g = -1 で計算</p>
-    <canvas id="interactive_chart" style="width:500px"></canvas>
+    <div> area_num: 
+      <input id="area_num_slider" type="range" min="1" max="44" step="1" value="22">
+      <input id="area_num_number" type="number">
+    </div>    
+    <p> tract length: <span id="tract_length">-</span> cm</p>    
+    <canvas id="area_chart" style="width:500px"></canvas>
 
     <canvas id="waveform" style="width:500px"></canvas>
 
-    <canvas id="HPF_chart" style="width:500px"></canvas>
+    <canvas id="radiation_chart" style="width:500px"></canvas>
 
 
     F1: <output id="F1"></output> Hz,
     F2: <output id="F2"></output> Hz
     <p> Rd
-      <input id="Rd_slider" type="range" min="0.1" max="0.9" step="0.1" value="0.6">
+      <input id="Rd_slider" type="range" min="0.1" max="0.84" step="0.01" value="0.6">
       <input id="Rd_number" type="number">
     </p>
     <canvas id="chart_u_in" style="width:500px"></canvas>
@@ -36,15 +52,22 @@
 
 
     <script type="module">
-      import {Transfer} from "./transfer_matrix.js"
-      import {InteractiveChart} from "./interactive_chart.js"
+      import {Transfer} from "./transfer.js"
       import {DisplayUGlot} from "./display_u_glot.js"
-      import {set_slider} from "./slider.js"
+      import {Slider} from "./slider.js"
       import {play_audio} from "./play_audio.js"
       import {get_line_chart} from "./Mychart.js"
+      import {DrawRadiation} from "./draw_radiation.js"
       
+      const f0_slider = new Slider("f0");
+      const rg_slider = new Slider("rg");
+      const rl_slider = new Slider("rl");
+      const area_num_slider = new Slider("area_num");
+      // const T_inv_slider = new Slider("T_inv");
+      // tract_length = 
+      const Rd_slider = new Slider("Rd");
+
       const area = [
-          // 1,1,1,1
           0.36,0.36,0.36,1.21,1.21,
           0.39,0.34,0.4,0.59,0.95,
           1.52,2.29,3.23,4.2,5.05,
@@ -52,64 +75,109 @@
           2.25,2.25
       ];
 
-      // transfer function
-      const transfer = new Transfer();
-      transfer.draw_gain(area);
+      const fs = 48000;
+      const f_max = fs/2;
+// freq_smoothとfreq_harmonics を用意
 
-      // area
-      const area_graph = new InteractiveChart(area);
-      area_graph.run((area)=>transfer.draw_gain(area));
+      // transfer function
+      const transfer_smooth = new Transfer(f_max / 2 / 10);
+      const gain = transfer_smooth.get_tract_gain(area);
+      transfer_smooth.draw_chart(gain);
+
+      // radiation
+      const draw_radiation = new DrawRadiation();
+      draw_radiation.draw(area);
       
-      // u_glot
-      const Rd_slider = set_slider("Rd",(Rd)=>{
+      // area
+      const area_x = Array.from(
+        { length: area.length }, (_, i) => i
+      );
+      const area_graph = get_line_chart(
+        area_x, area, "area_chart", "area", null, [0, 6]
+      );
+      area_graph.data.datasets[0].borderWidth = 2;
+      area_graph.data.datasets[0].pointRadius = 10;
+      area_graph.data.datasets[0].pointHoverRadius = 10;
+      area_graph.options.plugins = {
+        dragData: {
+          onDrag: (event, datasetIndex, index, value)=>{
+            const area = area_graph.data.datasets[datasetIndex].data;
+            transfer_smooth.update_chart(area);
+            if (index == area.length - 1){
+              draw_radiation.update(area);
+            }
+          }
+        }
+      }
+      area_graph.update();
+
+      rg_slider.set_callback((rg)=>{
+        const area = area_graph.data.datasets[0].data;
+        const rl = rl_slider.value;
+        transfer_smooth.update_chart(area, rg, rl);
+      })
+      rl_slider.set_callback((rl)=>{
+        const area = area_graph.data.datasets[0].data;
+        const rg = rg_slider.value;
+        transfer_smooth.update_chart(area, rg, rl);
+      })
+
+      const tract_length_element = document.getElementById("tract_length");
+
+      area_num_slider.set_callback((n)=>{
+        // area graph
+        const area_x = Array.from(
+          { length: n }, (_, i) => i
+        );
+        const initial_area = Array(n).fill(1);
+        area_graph.data.labels = area_x;
+        area_graph.data.datasets[0].data = initial_area;
+        area_graph.update();
+        // tract filter
+        transfer_smooth.update_chart(initial_area);
+        // radiation
+        draw_radiation.update(area);
+        // tract length
+        tract_length_element.textContent = Math.round(340 / 48000 * n * 100 * 100) / 100;
+      });
+      tract_length_element.textContent = Math.round(340 / 48000 * area_num_slider.value * 100 * 100) / 100;
+
+
+      Rd_slider.set_callback((Rd)=>{
         display_u_glot.update_charts(Rd);
       });
-      let Rd = Rd_slider.value;
+      const Rd = Rd_slider.value;
       const display_u_glot = new DisplayUGlot();
+
       display_u_glot.display_charts(Rd);
 
-      // HPF
-      const area_lip = area[area.length-1];
-      const radius_lip = Math.sqrt(area_lip / Math.PI);
-      const fc = 340 / (2 * Math.PI * radius_lip * 10**(-2));
-      const fs = 48000;
-// console.log(fc);
-      const freq = Array.from({length: fs/2}, (_, i) => i);
-      let HPF_gain = freq;
-      HPF_gain = HPF_gain.map(f => f / Math.sqrt(f**2 + fc**2));
-      const HPF_level = HPF_gain.map(n=>20 * Math.log10(n));
-      const HPF_chart = get_line_chart(freq, HPF_level, "HPF_chart", "HPF_chart");
-      HPF_chart.options.scales.x.type = "logarithmic";
-      // HPF_chart.options.scales.y.type = "logarithmic";
-      HPF_chart.update();
+
+
 
       // 理論 u_out スペクトル
       let u_out_ideal = [];
       const f0 = 150;
       const fn = Array.from({length: fs/2/f0}, (_, i) => i * f0);
-      const harmonics_gain = transfer.get_harmonics_gain(area, f0);
-      for (let i=0; i<fs/2 / f0; i++){
+// 今areaは更新前のものにしてしまっている
+      const transfer_harmonics = new Transfer(f_max/f0, f_max);
+      const harmonics_gain = transfer_harmonics.get_tract_gain(area);
+
+      const radiation_harmonics = new DrawRadiation(f_max/f0);
+      radiation_harmonics.setup(area);
+      const radiation_harmonics_level = radiation_harmonics.radiation_level;
+
+      for (let i=0; i < f_max/f0; i++){
       // for (let i=0; i<transfer.f.length; i++){
         u_out_ideal.push(
           display_u_glot.level[i] 
-          // + transfer.H_level[i*f0]
           + harmonics_gain[i] 
-          + HPF_level[i*f0]
+          + radiation_harmonics_level[i]
           + 20*Math.log10(30)
-
         );
       }
-      // u_out_idealの単独グラフ表示
-      // const u_out_ideal_chart = get_line_chart(
-      //   fn, u_out_ideal, "u_out_spectrum", "u_out_ideal", 
-      //   null, [-120, 0]
-      // );
-      // // u_out_spectrum_chart.data.datasets[0].pointRadius = 3;
-      // u_out_ideal_chart.update();
       
-
       // 音声出力
-      const correction = -13;
+      const correction = 20 * Math.log10(0.42) + 20 * Math.log10(1/2); // -13;
       u_out_ideal = u_out_ideal.map((val, i) => {return {x:i*f0, y:val+correction}});
       play_audio(u_out_ideal);
 

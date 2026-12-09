@@ -24,9 +24,10 @@ class Transfer{
         }
 
         const N = tube_num_buffer;
-        const _cosh_n_comp = _cosh.map(val => math.pow(val, N));
-        this._cosh_n_re = new Float64Array(math.re(_cosh_n_comp));
-        this._cosh_n_im = new Float64Array(math.im(_cosh_n_comp));
+        this._cosh = _cosh;
+        // const _cosh_n_comp = _cosh.map(val => math.pow(val, N));
+        // this._cosh_n_re = new Float64Array(math.re(_cosh_n_comp));
+        // this._cosh_n_im = new Float64Array(math.im(_cosh_n_comp));
 
         this._tanh_k_re = new Float64Array(freq_num * (N+1));
         this._tanh_k_im = new Float64Array(freq_num * (N+1));
@@ -42,23 +43,30 @@ class Transfer{
         // console.log(this._tanh_k_im);
         this.freq_num = freq_num;
     }
-    set_coefficient(area, rl=-0.85){ // rg=-1
+    set_coefficient(area, rg=-0.75, rl=-0.85){ // rg=-1
+        let a = [1];
+        let b = [0];
         let c = [0];
         let d = [1];
         // for (let n=0; n<this.tube_num; n++){
         for (let n=0; n<area.length; n++){
+            const a_next = [];
+            const b_next = [];
             const c_next = [];
             const d_next = [];
             for (let k=0; k<=n+1; k++){
-                const c_cur = c[k] ?? 0; // 範囲外なら0
-                const d_cur = d[k] ?? 0;
                 // 偶奇で分けなくてもいい
                     // ただ計算量が2倍になる
-                c_next[k] = (c[k] ?? 0) + (d[k-1] ?? 0) * area[n];
-                    // /Zn
-                d_next[k] = (d[k] ?? 0) + (c[k-1] ?? 0) / area[n];
-                    // *Zn
+                if( k % 2 == 0){
+                    a_next[k] = (a[k] ?? 0) + (b[k-1] ?? 0) * area[n];
+                    d_next[k] = (d[k] ?? 0) + (c[k-1] ?? 0) / area[n];
+                } else{
+                    b_next[k] = (b[k] ?? 0) + (a[k-1] ?? 0) / area[n];
+                    c_next[k] = (c[k] ?? 0) + (d[k-1] ?? 0) * area[n];
+                }
             }
+            a = a_next;
+            b = b_next;
             c = c_next;
             d = d_next;
         }
@@ -67,20 +75,29 @@ class Transfer{
         // this.d = d;
         const N = area.length;
         const Zl = 1 / area[area.length-1] * (1 + rl) / (1 - rl);
+        let Zg;
+        if (rg != -1){
+            Zg = 1 / area[0] * (1 - rg) / (1 + rg);
+        }
         this.coef = new Float64Array(N+1);
         for (let i=0; i<=N; i++){
             if (i%2 == 0){
-                this.coef[i] = d[i];
+                this.coef[i] = (rg != -1) ? d[i] + a[i] / Zg * Zl : d[i];
             } else {
-                this.coef[i] = c[i] * Zl;
+                this.coef[i] = (rg != -1) ? c[i] * Zl + b[i] / Zg : c[i] * Zl;
             }
         }
+
+        const _cosh_n_comp = this._cosh.map(val => math.pow(val, N));
+        this._cosh_n_re = new Float64Array(math.re(_cosh_n_comp));
+        this._cosh_n_im = new Float64Array(math.im(_cosh_n_comp));
+
         this.tube_num = N;
     }
     my_comp_mul(x_re, x_im, y_re, y_im){
         return [
             x_re * y_re - x_im * y_im, 
-            x_re * y_im - x_im * y_re
+            x_re * y_im + x_im * y_re
         ];
     }
 
@@ -91,6 +108,7 @@ class Transfer{
         // const H_inv_re = new Float64Array(this.freq_num);
         // const H_inv_im = new Float64Array(this.freq_num);
         const gain = new Float64Array(this.freq_num);
+
         for (let i=0; i<this.freq_num; i++){
             let inner_prod_re = 0;
             let inner_prod_im = 0;
@@ -110,6 +128,7 @@ class Transfer{
 
             // console.log(this._cosh_n[i], inner_prod);
         }
+
         return gain;
         // const H_inv = H_inv_re
         // this.H = this._cosh_n.map(n=>math.divide(1, n));
@@ -124,14 +143,6 @@ class Transfer{
             // 右向きの進行波 は exp(-jkx) のため、 減衰率は正
         const _cosh = math.cosh(math.complex(alpha, omega * T));
         let _sinh = math.sinh(math.complex(alpha, omega * T));
-
-
-        // glot の行列が初期値
-        // const Zg = 1 / area[0] * (1-rg) / (1+rg);
-        // let M_all = math.matrix([
-        //     [_cosh, math.multiply(_sinh, Zg)],
-        //     [math.divide(_sinh, Zg), _cosh]
-        // ]);
 
         let M_all = math.matrix([
             [math.complex(1, 0), math.complex(0, 0)],
@@ -149,8 +160,30 @@ class Transfer{
         const c = M_all.get([1,0]);
         const d = M_all.get([1,1]);
         const Zl = 1 / area[area.length-1] * (1 + rl) / (1 - rl);
-        const H = math.divide(1, math.add(d, math.multiply(c, Zl)) );
-        return H;
+        // const H = math.divide(1, math.add(d, math.multiply(c, Zl)) );
+
+        // modify (consider rg)
+        const a = M_all.get([0,0]);
+        const b = M_all.get([0,1]);
+        let e,f;
+        if (rg==-1){
+            e=f=0;
+        } else{
+            const Zg = 1 / area[0] * (1 - rg) / (1 + rg)
+            e = math.divide(b , Zg);
+            f = math.divide(a , Zg);
+        }
+        const H_modified = math.divide(1, 
+            math.add(
+                math.add(d ,e), 
+                math.multiply(
+                    math.add(c, f), Zl
+                )
+            ) 
+        );
+        return H_modified;
+
+        // return H;
     }
     // f0 を入力に倍音(0次から)のゲインを返す
     get_harmonics_gain(area, f0, f_max=48000/2, T=1/48000, rg=-0.75, rl=-0.85){
@@ -291,28 +324,6 @@ function main(){
     ];
     const N = 1000; // f_max=12000 だと処理が重い
     const transfer = new Transfer();
-    // time_start = performance.now();
-    // console.log("start_old");
-
-    //     const fs = 48000;
-    //     const T = 1 / fs;
-    //     const f_max = fs/4;
-
-    //     let H_abs_list = [];
-    //     let f_list = [];
-        
-    //     for (let i=0; i<N; i++){
-    //         const df = f_max / N;
-    //         const f = i * df;
-    //         f_list.push(f);
-    //         const omega = 2 * Math.PI * f;
-    //         const H = transfer.calcH(area, omega, T, -0.75, -0.85);
-    //         // const H = this.calcH([1], omega, T, -0.75, -0.85);
-    //         // H_abs_list.push(math.abs(H));
-    //     }
-    // console.log("end_old");
-    // time_end = performance.now();
-    // console.log("end time: ", time_end - time_start, "ms");
     console.log("start");
     time_start = performance.now();
 
