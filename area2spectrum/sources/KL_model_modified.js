@@ -268,16 +268,18 @@ class Tract {
     }
 }
 
-function main(area){
+function main(area, rg, rl, f0, Rd){
+console.log(area, rg, rl, f0, Rd);
+
 // function main(area){
     const fs = 48000;
     const glot = new Glottis(fs);
-    const LF_param = glot.get_LF_param(0.6);
+    const LF_param = glot.get_LF_param(Rd);
     glot.setup(LF_param);
     const tract = new Tract(area.length);
     tract.set_area(area);
     // tract.calc_area();
-    tract.set_reflection();
+    tract.set_reflection(rg, rl);
 
     const hpf = new HighPassFilter_linear();
     const area_lip = tract.area[tract.area.length-1];
@@ -287,7 +289,7 @@ function main(area){
     hpf.set(fc);
 
     return t => {
-        const u_in = glot.get_u_in(t, 150);
+        const u_in = glot.get_u_in(t, f0);
         let u_out = tract.get_u_out(u_in);
         u_out = hpf.run(u_out);
         // return u_in;

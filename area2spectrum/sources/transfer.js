@@ -103,7 +103,8 @@ class Transfer{
     }
 
     // 1000: 2~3ms
-    get_tract_gain(area, rg=-0.75, rl=-0.85){
+    get_tract_gain(area, rg, rl){
+        // rg=-0.75, rl=-0.85
         this.set_coefficient(area, rg, rl);
         // H(omega) = 1/(d + a/Zg*Zl + cZl + b/Zg)
         const gain = new Float64Array(this.freq_num);
@@ -130,7 +131,7 @@ class Transfer{
         )
         return this.chart;
     }
-    update_chart(area, rg=-0.75, rl=-0.85){
+    update_chart(area, rg, rl){
         const gain = this.get_tract_gain(area, rg, rl);
         this.chart.data.datasets[0].data = gain;
         this.chart.update();
