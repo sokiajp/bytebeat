@@ -1,4 +1,4 @@
-import {Glottis} from "./KL_model_modified.js";
+import {Glottis} from "./KL_model.js";
 // import {fft, utli} from 'https://cdn.jsdelivr.net/npm/fft.js/+esm';
 import {fft, util} from 'https://cdn.jsdelivr.net/npm/fft-js@0.0.12/+esm';
 // import Chart from "https://esm.sh/chart.js/auto";

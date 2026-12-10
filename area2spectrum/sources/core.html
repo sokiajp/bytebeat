@@ -9,6 +9,7 @@
     <p>core</p>
     <p>入力パラメータ: f0, Rd(間接的にTa,Tp,Te), area(間接的にarea_lipによるradiationのfc), rg , rl, area length</p>
     <p>T</p>
+    <p>出力音声の振幅を入力パラメータとして追加してもいい</p>
 
     <button id="start">再生</button>
     <button id="stop">停止</button>
@@ -25,6 +26,7 @@
       <input id="rl_slider" type="range" min="-1" max="-0.5" step="0.01" value="-0.85">
       <input id="rl_number" type="number">
     </div>    
+    <canvas id="waveform" style="width:500px"></canvas>
     <!-- <canvas id="u_out_spectrum" style="width:500px"></canvas> -->
     <canvas id="fft" style="width:500px"></canvas>
     <canvas id="H_chart" style="width:500px"></canvas>
@@ -35,7 +37,6 @@
     <p> tract length: <span id="tract_length">-</span> cm</p>    
     <canvas id="area_chart" style="width:500px"></canvas>
 
-    <canvas id="waveform" style="width:500px"></canvas>
 
     <canvas id="radiation_chart" style="width:500px"></canvas>
 

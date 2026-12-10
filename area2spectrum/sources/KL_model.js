@@ -1,65 +1,6 @@
-export { Glottis, main };
-
-class BiquadFilter {
-    // ref https://webaudio.github.io/Audio-EQ-Cookbook/audio-eq-cookbook.html
-    constructor(fs = 48000) {
-        this.fs = fs;
-        this.input = [0, 0]; // t-1, t-2
-        this.output = [0, 0]; // t-1, t-2
-    }
-
-    bilinear_transform(bs0, bs1, bs2, as0, as1, as2, fc) {
-        // set_coef_from_analog
-        const w0 = 2 * Math.PI * fc / this.fs;
-
-        const transform = (n0, n1, n2) => {            
-            const m0 = (1 - Math.cos(w0)) * n0;
-            const m1 = Math.sin(w0) * n1;
-            const m2 = (1 + Math.cos(w0)) * n2;
-            return [
-                m0 + m1 + m2,
-                2 * (m0 - m2),
-                m0 - m1 + m2
-            ];
-        };
-        const [b0, b1, b2] = transform(bs0, bs1, bs2);
-        const [a0, a1, a2] = transform(as0, as1, as2);
-
-        this.b0 = b0 / a0;
-        this.b1 = b1 / a0;
-        this.b2 = b2 / a0;
-        this.a1 = a1 / a0;
-        this.a2 = a2 / a0;
-        }
-
-    run(input) {
-        // process
-        const output =
-            this.b0 * input
-            + this.b1 * this.input[0]
-            + this.b2 * this.input[1]
-            - this.a1 * this.output[0]
-            - this.a2 * this.output[1];
-
-        // update
-        this.input[1] = this.input[0];
-        this.input[0] = input;
-        this.output[1] = this.output[0];
-        this.output[0] = output;
-
-        return output;
-    }
-}
-
-class HighPassFilter_linear extends BiquadFilter{
-    set(fc) {
-        // H(s) = s / (s + 1)
-        this.bilinear_transform(0, 1, 0, 1, 1, 0, fc);
-    }
-}
-
 class Glottis {
     constructor(fs=48000){
+        this.phase = 0;
         this.fs = fs;
     }
 
@@ -84,7 +25,6 @@ class Glottis {
     setup([Ta, Tp, Te], wave_length=48000){
         this.wave_length = wave_length;
         const N = wave_length;
-        this.phase = 0;
 
         // 可変パラメータ設定
         // let Ta, Tp, Te;
@@ -268,71 +208,129 @@ class Tract {
     }
 }
 
+class BiquadFilter {
+    // ref https://webaudio.github.io/Audio-EQ-Cookbook/audio-eq-cookbook.html
+    constructor(fs = 48000) {
+        this.fs = fs;
+        this.input = [0, 0]; // t-1, t-2
+        this.output = [0, 0]; // t-1, t-2
+    }
+
+    bilinear_transform(bs0, bs1, bs2, as0, as1, as2, fc) {
+        // set_coef_from_analog
+        const w0 = 2 * Math.PI * fc / this.fs;
+
+        const transform = (n0, n1, n2) => {            
+            const m0 = (1 - Math.cos(w0)) * n0;
+            const m1 = Math.sin(w0) * n1;
+            const m2 = (1 + Math.cos(w0)) * n2;
+            return [
+                m0 + m1 + m2,
+                2 * (m0 - m2),
+                m0 - m1 + m2
+            ];
+        };
+        const [b0, b1, b2] = transform(bs0, bs1, bs2);
+        const [a0, a1, a2] = transform(as0, as1, as2);
+
+        this.b0 = b0 / a0;
+        this.b1 = b1 / a0;
+        this.b2 = b2 / a0;
+        this.a1 = a1 / a0;
+        this.a2 = a2 / a0;
+        }
+
+    run(input) {
+        // process
+        const output =
+            this.b0 * input
+            + this.b1 * this.input[0]
+            + this.b2 * this.input[1]
+            - this.a1 * this.output[0]
+            - this.a2 * this.output[1];
+
+        // update
+        this.input[1] = this.input[0];
+        this.input[0] = input;
+        this.output[1] = this.output[0];
+        this.output[0] = output;
+
+        return output;
+    }
+}
+
+class HighPassFilter_linear extends BiquadFilter{
+    set(fc) {
+        // H(s) = s / (s + 1)
+        this.bilinear_transform(0, 1, 0, 1, 1, 0, fc);
+    }
+}
+
+class Radiation {
+    constructor(){
+        this.hpf = new HighPassFilter_linear();
+    }
+    set(area_lip){
+        // const area_lip = tract.area[tract.area.length-1];
+        const radius_lip = Math.sqrt(area_lip / Math.PI);
+        const fc = 340 / (2 * Math.PI * radius_lip * 10**(-2));
+            // area の単位が cm^2 であることが前提
+        this.hpf.set(fc);
+    }
+    get_filtered(u_out){
+        return this.hpf.run(u_out);
+    }
+}
+
+// 再生中にパラメータを変更可能にする
+// パラメータ:area, rg, rl, f0, Rd 
+// area_length のリアルタイム反映は後で実装
+// tract での uR uLを保持する
 function main(area, rg, rl, f0, Rd){
-console.log(area, rg, rl, f0, Rd);
-
-// function main(area){
     const fs = 48000;
+
     const glot = new Glottis(fs);
-    const LF_param = glot.get_LF_param(Rd);
-    glot.setup(LF_param);
     const tract = new Tract(area.length);
-    tract.set_area(area);
-    // tract.calc_area();
-    tract.set_reflection(rg, rl);
+    const radiation = new Radiation()
 
-    const hpf = new HighPassFilter_linear();
-    const area_lip = tract.area[tract.area.length-1];
-    const radius_lip = Math.sqrt(area_lip / Math.PI);
-    const fc = 340 / (2 * Math.PI * radius_lip * 10**(-2));
-    // console.log("fc:", fc, "Hz"); // radius_lip = 1cm の時 fc = 5411 Hz
-    hpf.set(fc);
+    let current_f0 = f0;
 
-    return t => {
-        const u_in = glot.get_u_in(t, f0);
-        let u_out = tract.get_u_out(u_in);
-        u_out = hpf.run(u_out);
-        // return u_in;
-        return u_out * 30;
-        // return Math.sin(2*Math.PI*150*t);
+    function update_parameters(area, rg, rl, f0, Rd){
+        const LF_param = glot.get_LF_param(Rd);
+        glot.setup(LF_param);
+
+        tract.set_area(area);
+        tract.set_reflection(rg, rl);
+
+        const area_lip = tract.area[tract.area.length-1];
+        radiation.set(area_lip);
+
+        current_f0 = f0;
+    }
+
+    update_parameters(area, rg, rl, f0, Rd);
+
+    return {
+        update_parameters,
+        process: (t) => {
+            const u_in = glot.get_u_in(t, current_f0);
+            let u_out = tract.get_u_out(u_in);
+            // u_out = hpf.run(u_out);
+            u_out = radiation.get_filtered(u_out);
+            // return u_in;
+            return u_out * 30;
+            // return Math.sin(2*Math.PI*150*t);
+        }
     };
 }
 
+// bytebeat
+    //   const area = [
+    //       0.36,0.36,0.36,1.21,1.21,
+    //       0.39,0.34,0.4,0.59,0.95,
+    //       1.52,2.29,3.23,4.2,5.05,
+    //       5.63,5.82,5.59,4.78,2.25,
+    //       2.25,2.25
+    //   ];
 
-// const fs = 48000;
-// const area = [
-//     0.36,0.36,0.36,1.21,1.21,
-//     0.39,0.34,0.4,0.59,0.95,
-//     1.52,2.29,3.23,4.2,5.05,
-//     5.63,5.82,5.59,4.78,2.25,
-//     2.25,2.25
-// ]
-
-// const glot = new Glottis(fs);
-// const LF_param = get_LF_param(tenseness=0.4);
-// glot.setup(LF_param);
-// const tract = new Tract();
-// tract.set_area(area);
-// // tract.calc_area();
-// tract.set_reflection();
-// const hpf = new HighPassFilter_linear();
-
-// const area_lip = tract.area[tract.area.length-1];
-// const radius_lip = Math.sqrt(area_lip / Math.PI);
-// const fc = 340 / (2 * Math.PI * radius_lip * 10**(-2));
-// console.log("fc:", fc, "Hz"); // radius_lip = 1cm の時 fc = 5411 Hz
-// hpf.set(fc);
-
-// for (let t=0; t<100; t++){
-//     u_in = glot.get_u_in(t, f0=150);
-//     u_out = tract.get_u_out(u_in);
-//     u_out = hpf.run(u_out);
-//     // console.log(u_out);
-//     // return u_out*150;
-// };
-
-//     // return (() => {  })();
-
-// // funcbeat
-// // return main();
-
+export { Glottis, main };
