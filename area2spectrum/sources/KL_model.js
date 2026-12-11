@@ -82,12 +82,12 @@ class Glottis {
         
         
        let data = u_in_normalized;
-        // 直流成分の除去 をするとクリップ音が鳴る
-            // const sum = data.reduce((acc, cur) => acc + cur, 0);
-            // const average =  sum / data.length;
-            // data = data.map((n) => n - average);
-
         // 音圧レベル実効値(二乗平均平方根)を一定にする
+            // 直流成分との偏差を二乗する
+            // 出力波形で直流成分の除去をするとクリップ音が鳴るので実装しない
+        const sum = data.reduce((acc, cur) => acc + cur, 0);
+        const average =  sum / data.length;
+        data = data.map((n) => n - average);
  
         const targetRMS = 0.3;
         const RMS = Math.sqrt(
@@ -304,9 +304,9 @@ class FlexibleTract {
         // r[n] = r_lip;
 
         const radius_lip = Math.sqrt(area[n-1] / Math.PI);
-        const fc = 340 / (2 * Math.PI * radius_lip * 10**(-2));
+        const fc = 0.5 * 340 / (2 * Math.PI * radius_lip * 10**(-2));
             // area の単位が cm^2 であることが前提
-        this.radiation.set(fc/2);
+        this.radiation.set(fc);
             // rl = -(w0/2)/(s+w0/2) により半分になる
         for (let i=1; i<n; i++){
             r[i] = (area[i-1] - area[i]) / (area[i-1] + area[i]);
@@ -328,8 +328,8 @@ class FlexibleTract {
             // this.uL_next[i] = this.r[i] * this.uR[i] + (1 - this.r[i]) * this.uL[i];
         }
         // this.uR_next[i] = this.radiation.run(u_out);
-        this.uL_next[this.n] = - this.radiation.run(this.uR[this.n-1]);
-        const p_out = this.uR[this.n-1] + this.uL_next[this.n];
+        this.uL_next[this.n] = - this.radiation.run(this.uR[this.n]);
+        const p_out = this.uR[this.n] + this.uL_next[this.n];
         // console.log(this.uL_next[this.n], p_out);
             // uL_next(n) = rl * uR(n-1)
                 // H : -(w0/2)/(s+w0/2)
@@ -355,7 +355,7 @@ class FlexibleTract {
 // パラメータ:area, rg, rl, f0, Rd 
 // area_length のリアルタイム反映は後で実装
 // tract での uR uLを保持する
-function main_(area, rg, rl, f0, Rd){
+function main(area, rg, rl, f0, Rd){
     const fs = 48000;
 
     const glot = new Glottis(fs);
@@ -399,7 +399,7 @@ function main_(area, rg, rl, f0, Rd){
     };
 }
 
-function main(area, rg, rl, f0, Rd){
+function main_(area, rg, rl, f0, Rd){
     const fs = 48000;
 
     const glot = new Glottis(fs);

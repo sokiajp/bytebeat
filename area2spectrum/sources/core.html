@@ -11,8 +11,6 @@
     <p>T, decay</p>
     <p>出力音声の振幅を入力パラメータとして追加してもいい</p>
 
-    <button id="start">再生</button>
-    <button id="stop">停止</button>
     <!-- <button type="button" id="update_bottun">更新</button> -->    
     <div> f0: 
       <input id="f0_slider" type="range" min="100" max="300" step="1" value="150">
@@ -28,6 +26,9 @@
     </div>    
     <canvas id="waveform" style="width:500px"></canvas>
     <!-- <canvas id="u_out_spectrum" style="width:500px"></canvas> -->
+    <button id="start">再生</button>
+    <button id="stop">停止</button>
+    <canvas id="area_chart" style="width:500px"></canvas>
     <canvas id="fft" style="width:500px"></canvas>
     <canvas id="H_chart" style="width:500px"></canvas>
     <div> area_num: 
@@ -35,7 +36,6 @@
       <input id="area_num_number" type="number">
     </div>    
     <p> tract length: <span id="tract_length">-</span> cm</p>    
-    <canvas id="area_chart" style="width:500px"></canvas>
 
 
     <canvas id="radiation_chart" style="width:500px"></canvas>
@@ -88,8 +88,8 @@
       transfer_smooth.draw_chart(gain);
 
       // radiation
-      const draw_radiation = new DrawRadiation();
-      draw_radiation.draw(area);
+      // const draw_radiation = new DrawRadiation();
+      // draw_radiation.draw(area);
       
       // area
       const area_x = Array.from(
@@ -170,14 +170,14 @@ update_u_out();
 const f0 = f0_slider.value;
 fn = Array.from({length: f_max/f0}, (_, i) => i * f0);
 transfer_harmonics = new Transfer(f_max/f0, f_max);        
-radiation_harmonics = new DrawRadiation(f_max/f0);
+// radiation_harmonics = new DrawRadiation(f_max/f0);
 
 
       f0_slider.set_callback((f0)=>{
         const N = Math.floor(f_max/f0);
         fn = Array.from({length: N}, (_, i) => i * f0);
         transfer_harmonics = new Transfer(N, f_max);
-        radiation_harmonics = new DrawRadiation(N);
+        // radiation_harmonics = new DrawRadiation(N);
 update_u_out();
       })
 
@@ -195,14 +195,14 @@ const play_audio = new PlayAudio();
 
         const harmonics_gain = transfer_harmonics.get_tract_gain(area, rg, rl);
 
-        radiation_harmonics.setup(area);
-        const radiation_harmonics_level = radiation_harmonics.radiation_level;
+        // radiation_harmonics.setup(area);
+        // const radiation_harmonics_level = radiation_harmonics.radiation_level;
 
         for (let i=0; i < N; i++){
           u_out_ideal[i] =
             display_u_glot.level[i] 
             + harmonics_gain[i] 
-            + radiation_harmonics_level[i]
+            // + radiation_harmonics_level[i]
             + 20*Math.log10(30);
         }
         // 音声出力

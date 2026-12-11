@@ -19,21 +19,27 @@ class Transfer{
         const _tanh = new Array(freq_num);
         const _cosh = new Array(freq_num);
         const d_omega = 2 * Math.PI * f_max / freq_num;
+
         for (let i=0; i<freq_num; i++){
             const theta = math.complex(alpha, d_omega * i * T);
             _cosh[i] = math.cosh(theta);
             _tanh[i] = math.tanh(theta);
         }
         this._cosh = _cosh;
-
         const N = tube_num_buffer;
         this._tanh_k_re = new Float64Array(freq_num * (N+1));
         this._tanh_k_im = new Float64Array(freq_num * (N+1));
+        this._tanh_k_2_re = new Float64Array(freq_num * (N+1));
+        this._tanh_k_2_im = new Float64Array(freq_num * (N+1));
         for (let i=0; i<freq_num; i++){
             for (let k=0; k<=N; k++){
                 const val = math.pow(_tanh[i], k);
                 this._tanh_k_re[freq_num*k + i] = math.re(val);
                 this._tanh_k_im[freq_num*k + i] = math.im(val);
+                // _tanh_k 2 は -jω を掛ける 
+                // (a+bj)*(-jω) = bω -jaω
+                this._tanh_k_2_re[freq_num*k + i] = math.im(val) / (d_omega * i);
+                this._tanh_k_2_im[freq_num*k + i] = - math.re(val) /(d_omega * i);
             }
         }
 
@@ -48,16 +54,16 @@ class Transfer{
         }
     }
     // 1000: 2~3ms
-    set_coefficient(area, rg, rl){ // rg=-1
+    set_coefficient(area, rg){
         let a = [1];
         let b = [0];
         let c = [0];
         let d = [1];
         for (let n=0; n<area.length; n++){
-            const a_next = [];
-            const b_next = [];
-            const c_next = [];
-            const d_next = [];
+            let a_next = new Float64Array(area.length+1).fill(0);
+            let b_next = new Float64Array(area.length+1).fill(0);
+            let c_next = new Float64Array(area.length+1).fill(0);
+            let d_next = new Float64Array(area.length+1).fill(0);
             for (let k=0; k<=n+1; k++){
                 // 偶奇で分けなくてもいい
                     // ただ計算量が2倍になる
@@ -74,19 +80,16 @@ class Transfer{
             c = c_next;
             d = d_next;
         }
+        // この時点で a~d は 偶奇が異なるなら 0が入ってる
         const N = area.length;
-        const Zl = 1 / area[area.length-1] * (1 + rl) / (1 - rl);
-        let Zg;
-        if (rg != -1){
-            Zg = 1 / area[0] * (1 - rg) / (1 + rg);
-        }
-        this.coef = new Float64Array(N+1);
+        const Zl = 1 / area[area.length-1];
+        const G = (rg == 1) ? 0 : area[0] * (1 + rg) / (1 - rg);
+        // G := 1/Zg = 1 / (1 / area[0] * (1 - rg) / (1 + rg))
+        this.coef1 = new Float64Array(N+1);
+        this.coef2 = new Float64Array(N+1);
         for (let i=0; i<=N; i++){
-            if (i%2 == 0){
-                this.coef[i] = (rg != -1) ? d[i] + a[i] / Zg * Zl : d[i];
-            } else {
-                this.coef[i] = (rg != -1) ? c[i] * Zl + b[i] / Zg : c[i] * Zl;
-            }
+            this.coef1[i] = G*a[i] + c[i] + (G*b[i] + d[i]) / Zl;
+            this.coef2[i] = (G*b[i] + d[i]) / Zl;
         }
 
         const _cosh_n_comp = this._cosh.map(val => math.pow(val, N));
@@ -106,20 +109,28 @@ class Transfer{
     get_tract_gain(area, rg, rl){
         // rg=-0.75, rl=-0.85
         this.set_coefficient(area, rg, rl);
+        const area_lip = area[area.length-1];
+        const radius_lip = Math.sqrt(area_lip / Math.PI);
+        const omega_0 = 0.5 * 340 / (radius_lip * 10**(-2));
         // H(omega) = 1/(d + a/Zg*Zl + cZl + b/Zg)
         const gain = new Float64Array(this.freq_num);
         for (let i=0; i<this.freq_num; i++){
             let inner_prod_re = 0;
             let inner_prod_im = 0;
             for (let k=0; k<=this.tube_num; k++){
-                inner_prod_re += this.coef[k] * this._tanh_k_re[k*this.freq_num + i];
-                inner_prod_im += this.coef[k] * this._tanh_k_im[k*this.freq_num + i];
+                inner_prod_re 
+                    += this.coef1[k] * this._tanh_k_re[k*this.freq_num + i]
+                    + this.coef2[k] * this._tanh_k_2_re[k*this.freq_num + i] * omega_0;
+                inner_prod_im
+                    += this.coef1[k] * this._tanh_k_im[k*this.freq_num + i]
+                    + this.coef2[k] * this._tanh_k_2_im[k*this.freq_num + i] * omega_0;
             }
             const [H_inv_re, H_inv_im] = this.my_comp_mul(
                 this._cosh_n_re[i], this._cosh_n_im[i], 
                 inner_prod_re, inner_prod_im
             );
             gain[i] = -10 * math.log10(H_inv_re**2 + H_inv_im **2);
+// gain[i] = -10 * math.log10((H_inv_re/2)**2 + (H_inv_im/2) **2);
         }
         return gain;
     }
@@ -127,7 +138,8 @@ class Transfer{
     draw_chart(gain){
         this.chart = get_line_chart(
             this.freq, gain, "H_chart", "tract_gain", 
-            null, [-10,25]
+            // null, [-10,25]
+            null, [-30,20]
         )
         return this.chart;
     }
