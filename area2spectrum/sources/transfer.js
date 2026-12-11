@@ -37,12 +37,13 @@ class Transfer{
                 this._tanh_k_re[freq_num*k + i] = math.re(val);
                 this._tanh_k_im[freq_num*k + i] = math.im(val);
                 // _tanh_k 2 は -jω を掛ける 
-                // (a+bj)*(-jω) = bω -jaω
-                this._tanh_k_2_re[freq_num*k + i] = math.im(val) / (d_omega * i);
-                this._tanh_k_2_im[freq_num*k + i] = - math.re(val) /(d_omega * i);
+                // (a+bj)*(-j/ω) = b/ω -ja/ω
+                const omega = (d_omega * i);
+                this._tanh_k_2_re[freq_num*k + i] = math.im(val) / omega;
+                this._tanh_k_2_im[freq_num*k + i] = - math.re(val) / omega;
             }
         }
-
+this._tanh = _tanh;
         this.freq_num = freq_num;
 
         // グラフ表示に freqを使う
@@ -60,19 +61,27 @@ class Transfer{
         let c = [0];
         let d = [1];
         for (let n=0; n<area.length; n++){
-            let a_next = new Float64Array(area.length+1).fill(0);
-            let b_next = new Float64Array(area.length+1).fill(0);
-            let c_next = new Float64Array(area.length+1).fill(0);
-            let d_next = new Float64Array(area.length+1).fill(0);
+const a_next = [];
+const b_next = [];
+const c_next = [];
+const d_next = [];
+// let a_next = new Float64Array(area.length+1).fill(0);
+// let b_next = new Float64Array(area.length+1).fill(0);
+// let c_next = new Float64Array(area.length+1).fill(0);
+// let d_next = new Float64Array(area.length+1).fill(0);
             for (let k=0; k<=n+1; k++){
                 // 偶奇で分けなくてもいい
                     // ただ計算量が2倍になる
                 if( k % 2 == 0){
                     a_next[k] = (a[k] ?? 0) + (b[k-1] ?? 0) * area[n];
                     d_next[k] = (d[k] ?? 0) + (c[k-1] ?? 0) / area[n];
+b_next[k] = 0;
+c_next[k] = 0;
                 } else{
                     b_next[k] = (b[k] ?? 0) + (a[k-1] ?? 0) / area[n];
                     c_next[k] = (c[k] ?? 0) + (d[k-1] ?? 0) * area[n];
+a_next[k] = 0;
+d_next[k] = 0;
                 }
             }
             a = a_next;
@@ -83,14 +92,24 @@ class Transfer{
         // この時点で a~d は 偶奇が異なるなら 0が入ってる
         const N = area.length;
         const Zl = 1 / area[area.length-1];
-        const G = (rg == 1) ? 0 : area[0] * (1 + rg) / (1 - rg);
+        // const G = (rg == -1) ? 0 : area[0] * (1 + rg) / (1 - rg);
+        
+const Zg = 1 / area[0] * (1 - rg) / (1 + rg);
         // G := 1/Zg = 1 / (1 / area[0] * (1 - rg) / (1 + rg))
         this.coef1 = new Float64Array(N+1);
         this.coef2 = new Float64Array(N+1);
+this.coef3 = new Float64Array(N+1);
+this.coef4 = new Float64Array(N+1);
+this.coef10 = new Float64Array(N+1);
         for (let i=0; i<=N; i++){
-            this.coef1[i] = G*a[i] + c[i] + (G*b[i] + d[i]) / Zl;
-            this.coef2[i] = (G*b[i] + d[i]) / Zl;
-        }
+// this.coef1[i] = G*a[i] + c[i] + (G*b[i] + d[i]) / Zl;
+// this.coef2[i] = (G*b[i] + d[i]) / Zl;
+this.coef1[i] = a[i]/Zg + c[i] + (b[i]/Zg + d[i]) / Zl;
+this.coef2[i] = (b[i]/Zg + d[i]) / Zl;
+// this.coef3[i] = Zl * (a[i]/Zg + c[i] );
+// this.coef4[i] = (b[i]/Zg + d[i]);
+// this.coef10[i] = a[i]/Zg + c[i];
+}
 
         const _cosh_n_comp = this._cosh.map(val => math.pow(val, N));
         this._cosh_n_re = new Float64Array(math.re(_cosh_n_comp));
@@ -106,31 +125,41 @@ class Transfer{
     }
 
     // 1000: 2~3ms
-    get_tract_gain(area, rg, rl){
+    get_tract_gain(area, rg){
         // rg=-0.75, rl=-0.85
-        this.set_coefficient(area, rg, rl);
+        this.set_coefficient(area, rg);
         const area_lip = area[area.length-1];
         const radius_lip = Math.sqrt(area_lip / Math.PI);
-        const omega_0 = 0.5 * 340 / (radius_lip * 10**(-2));
+        const omega_0 = 340 / (radius_lip * 10**(-2));
+console.log(omega_0/2/Math.PI);
+// const d_omega = 2 * Math.PI * 24000 / this.freq_num;
         // H(omega) = 1/(d + a/Zg*Zl + cZl + b/Zg)
         const gain = new Float64Array(this.freq_num);
         for (let i=0; i<this.freq_num; i++){
             let inner_prod_re = 0;
             let inner_prod_im = 0;
             for (let k=0; k<=this.tube_num; k++){
-                inner_prod_re 
-                    += this.coef1[k] * this._tanh_k_re[k*this.freq_num + i]
-                    + this.coef2[k] * this._tanh_k_2_re[k*this.freq_num + i] * omega_0;
-                inner_prod_im
-                    += this.coef1[k] * this._tanh_k_im[k*this.freq_num + i]
-                    + this.coef2[k] * this._tanh_k_2_im[k*this.freq_num + i] * omega_0;
-            }
+                inner_prod_re = inner_prod_re + this.coef1[k] * this._tanh_k_re[k*this.freq_num + i] + this.coef2[k] * this._tanh_k_2_re[k*this.freq_num + i] * 100*1000;
+                inner_prod_im = inner_prod_im +  this.coef1[k] * this._tanh_k_im[k*this.freq_num + i] + this.coef2[k] * this._tanh_k_2_im[k*this.freq_num + i] * 100*1000;
+
+// const omega = i * d_omega;
+// inner_prod_re = inner_prod_re 
+// + (this.coef3[k] * ( (omega**2) / (omega ** 2 + omega_0 ** 2) ) + this.coef4[k]) * this._tanh_k_re[k*this.freq_num + i]
+// - this.coef3[k] * omega*omega_0 / (omega ** 2 + omega_0 ** 2) * this._tanh_k_im[k*this.freq_num + i];
+// inner_prod_im = inner_prod_im 
+// + (this.coef3[k] * omega*omega_0 / (omega ** 2 + omega_0 ** 2)) * this._tanh_k_re[k*this.freq_num + i]
+// + (this.coef3[k] * ( (omega**2) / (omega ** 2 + omega_0 ** 2) ) + this.coef4[k]) * this._tanh_k_im[k*this.freq_num + i]
+
+
+
+
+}
             const [H_inv_re, H_inv_im] = this.my_comp_mul(
                 this._cosh_n_re[i], this._cosh_n_im[i], 
                 inner_prod_re, inner_prod_im
             );
-            gain[i] = -10 * math.log10(H_inv_re**2 + H_inv_im **2);
-// gain[i] = -10 * math.log10((H_inv_re/2)**2 + (H_inv_im/2) **2);
+gain[i] = -10 * math.log10(H_inv_re**2 + H_inv_im **2);
+// gain[i] = -10 * math.log10(H_inv_re**2 + H_inv_im **2) - 10;
         }
         return gain;
     }
@@ -144,7 +173,7 @@ class Transfer{
         return this.chart;
     }
     update_chart(area, rg, rl){
-        const gain = this.get_tract_gain(area, rg, rl);
+        const gain = this.get_tract_gain(area, rg);
         this.chart.data.datasets[0].data = gain;
         this.chart.update();
     }
