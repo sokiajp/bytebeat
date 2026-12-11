@@ -81,19 +81,20 @@ class Glottis {
         }
         
         
+       let data = u_in_normalized;
         // 直流成分の除去 をするとクリップ音が鳴る
+            // const sum = data.reduce((acc, cur) => acc + cur, 0);
+            // const average =  sum / data.length;
+            // data = data.map((n) => n - average);
 
         // 音圧レベル実効値(二乗平均平方根)を一定にする
-        let data = u_in_normalized;
-        const sum = data.reduce((acc, cur) => acc + cur, 0);
-        const average =  sum / data.length;
-        data = data.map((n) => n - average);
-
+ 
         const targetRMS = 0.3;
         const RMS = Math.sqrt(
             data.reduce((acc, cur) => acc + cur ** 2, 0) / data.length
         );
         const gain = targetRMS / RMS;
+        // u_in_normalized = data.map(x => x * gain);
         u_in_normalized = u_in_normalized.map(x => x * gain);
 
         this.u_in_normalized = u_in_normalized;
@@ -265,6 +266,12 @@ class HighPassFilter_linear extends BiquadFilter{
         this.bilinear_transform(0, 1, 0, 1, 1, 0, fc);
     }
 }
+class LowPassFilter_linear extends BiquadFilter{
+    set(fc) {
+        // H(s) = 1 / (s + 1)
+        this.bilinear_transform(1, 0, 0, 1, 1, 0, fc);
+    }
+}
 
 class Radiation {
     constructor(){
@@ -273,7 +280,7 @@ class Radiation {
     set(area_lip){
         // const area_lip = tract.area[tract.area.length-1];
         const radius_lip = Math.sqrt(area_lip / Math.PI);
-        const fc = 340 / (2 * Math.PI * radius_lip * 10**(-2));
+        const fc = 0.5 * 340 / (2 * Math.PI * radius_lip * 10**(-2));
             // area の単位が cm^2 であることが前提
         this.hpf.set(fc);
     }
@@ -282,10 +289,116 @@ class Radiation {
     }
 }
 
+class FlexibleTract {
+    constructor(n_buffer=44){
+        this.radiation = new LowPassFilter_linear();
+        this.uR = Array(n_buffer+1).fill(0);
+        this.uL = Array(n_buffer+1).fill(0);
+        this.uR_next = Array(n_buffer+1);//.fill(0);
+        this.uL_next = Array(n_buffer+1);//.fill(0);
+    }
+    setup(area, r_glot=-0.75){
+        const n = area.length;
+        let r = Array(n);
+        r[0] = r_glot;
+        // r[n] = r_lip;
+
+        const radius_lip = Math.sqrt(area[n-1] / Math.PI);
+        const fc = 340 / (2 * Math.PI * radius_lip * 10**(-2));
+            // area の単位が cm^2 であることが前提
+        this.radiation.set(fc/2);
+            // rl = -(w0/2)/(s+w0/2) により半分になる
+        for (let i=1; i<n; i++){
+            r[i] = (area[i-1] - area[i]) / (area[i-1] + area[i]);
+        }
+        
+        this.n = n;
+        this.r = r;
+        this.area = area;
+    }
+    get_p_out(u_in){
+        const decay = 0.99;
+        // this.uL[this.n] = 0;
+        this.uR[0] = u_in;
+        // process
+        for (let i=0; i<this.n; i++){
+            this.uR_next[i] = (1 - this.r[i]) * this.uR[i] - this.r[i] * this.uL[i];
+            this.uL_next[i] = this.r[i] * this.uR[i] + (1 + this.r[i]) * this.uL[i];
+            // this.uR_next[i] = (1 + this.r[i]) * this.uR[i] - this.r[i] * this.uL[i];
+            // this.uL_next[i] = this.r[i] * this.uR[i] + (1 - this.r[i]) * this.uL[i];
+        }
+        // this.uR_next[i] = this.radiation.run(u_out);
+        this.uL_next[this.n] = - this.radiation.run(this.uR[this.n-1]);
+        const p_out = this.uR[this.n-1] + this.uL_next[this.n];
+        // console.log(this.uL_next[this.n], p_out);
+            // uL_next(n) = rl * uR(n-1)
+                // H : -(w0/2)/(s+w0/2)
+            // uR_next(n) = (1-rl) * uR(n-1)
+                // H : 2*(s+w0)/(2s+w0)
+            // p_out = Z_rad * uR_next(n) = Z_rad * (1-rl) * uR(n-1)
+                // H : (rho c / S) * s/(s+w0/2)
+                // p_out : ( 1 + uL_next(n) ) の定数倍
+
+        // update uR,uL
+        for (let i=0; i<this.n; i++){
+            this.uR[i+1] = this.uR_next[i] * decay;
+                // uR[n] は未使用
+            this.uL[i] = this.uL_next[i+1] * decay;
+        }
+        // const u_out = this.uR[this.n];
+        // return u_out;
+        return p_out;
+    }
+}
+
 // 再生中にパラメータを変更可能にする
 // パラメータ:area, rg, rl, f0, Rd 
 // area_length のリアルタイム反映は後で実装
 // tract での uR uLを保持する
+function main_(area, rg, rl, f0, Rd){
+    const fs = 48000;
+
+    const glot = new Glottis(fs);
+    // const tract = new Tract(area.length);
+    const tract = new FlexibleTract();
+    // const radiation = new Radiation()
+
+    let current_f0 = f0;
+
+    function update_parameters(area, rg, rl, f0, Rd){
+        const LF_param = glot.get_LF_param(Rd);
+        glot.setup(LF_param);
+
+        // tract.set_area(area);
+        // tract.set_reflection(rg, rl);
+        tract.setup(area, rg);
+
+        // const area_lip = tract.area[tract.area.length-1];
+        // radiation.set(area_lip);
+
+        current_f0 = f0;
+    }
+
+    update_parameters(area, rg, rl, f0, Rd);
+
+    return {
+        update_parameters,
+        process: (t) => {
+            const u_in = glot.get_u_in(t, current_f0);
+            // const u_out_tract = tract.get_u_out(u_in);
+            // const u_out = radiation.get_filtered(u_out_tract);
+
+            const p_out = tract.get_p_out(u_in);
+
+            return p_out*10;
+            // return u_out * 30;
+            // return radiation.get_filtered(u_in)*5;
+            // return u_out_tract;
+            // return Math.sin(2*Math.PI*150*t);
+        }
+    };
+}
+
 function main(area, rg, rl, f0, Rd){
     const fs = 48000;
 
@@ -314,15 +427,13 @@ function main(area, rg, rl, f0, Rd){
         update_parameters,
         process: (t) => {
             const u_in = glot.get_u_in(t, current_f0);
-            let u_out = tract.get_u_out(u_in);
-            // u_out = hpf.run(u_out);
-            u_out = radiation.get_filtered(u_out);
-            // return u_in;
+            const u_out_tract = tract.get_u_out(u_in);
+            const u_out = radiation.get_filtered(u_out_tract);
             return u_out * 30;
-            // return Math.sin(2*Math.PI*150*t);
         }
     };
 }
+
 
 // bytebeat
     //   const area = [

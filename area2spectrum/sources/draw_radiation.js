@@ -35,7 +35,15 @@ class DrawRadiation{
     setup(area){
         const area_lip = area[area.length-1];
         const radius_lip = Math.sqrt(area_lip / Math.PI);
-        const fc = 340 / (2 * Math.PI * radius_lip * 10**(-2));
+
+
+
+
+        // const fc = 340 / (2 * Math.PI * radius_lip * 10**(-2));
+        const fc = 0.5 * 340 / (2 * Math.PI * radius_lip * 10**(-2));
+
+
+
         // 20 * Math.log10(f / Math.sqrt(f**2 + fc**2))
         // = 10 * Math.log10(f ** 2 / f**2 + fc**2)
         this.radiation_level = this.freq.map(f => 
