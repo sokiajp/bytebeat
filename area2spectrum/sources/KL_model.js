@@ -329,7 +329,10 @@ class FlexibleTract {
         }
         // this.uR_next[i] = this.radiation.run(u_out);
         this.uL_next[this.n] = - this.radiation.run(this.uR[this.n]);
-        const p_out = this.uR[this.n] + this.uL_next[this.n];
+
+        const Zl = 1 / this.area[this.n - 1];
+        const p_out = Zl * (this.uR[this.n] + this.uL_next[this.n]);
+
         // console.log(this.uL_next[this.n], p_out);
             // uL_next(n) = rl * uR(n-1)
                 // H : -(w0/2)/(s+w0/2)
@@ -390,7 +393,7 @@ function main(area, rg, rl, f0, Rd){
 
             const p_out = tract.get_p_out(u_in);
 
-            return p_out*10;
+            return p_out * 10;
             // return u_out * 30;
             // return radiation.get_filtered(u_in)*5;
             // return u_out_tract;

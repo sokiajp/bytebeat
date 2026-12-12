@@ -27,6 +27,7 @@
     </div>    
     <!-- <canvas id="u_out_spectrum" style="width:500px"></canvas> -->
 
+    <canvas id="waveform" style="width:500px"></canvas>
     <canvas id="fft" style="width:500px"></canvas>
     <div> area_num: 
       <input id="area_num_slider" type="range" min="1" max="44" step="1" value="22">
@@ -36,7 +37,6 @@
     <canvas id="area_chart" style="width:500px"></canvas> 
     <canvas id="H_chart" style="width:500px"></canvas>
 
-    <canvas id="waveform" style="width:500px"></canvas>
 
     <!-- <canvas id="radiation_chart" style="width:500px"></canvas> -->
 
@@ -203,7 +203,7 @@ const play_audio = new PlayAudio();
             display_u_glot.level[i] 
             + harmonics_gain[i] 
             // + radiation_harmonics_level[i]
-            + 20*Math.log10(30);
+            + 20*Math.log10(10);
         }
         // 音声出力
         // ブラックマン窓で13.5dB低くなる
