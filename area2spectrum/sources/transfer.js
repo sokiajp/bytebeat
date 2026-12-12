@@ -11,7 +11,7 @@ class Transfer{
         // Float64Array で 計算が 代入と同等の時間になり、約1/10 の 37ms になった
         // tube_num は過剰でもいい (25とか) (使わなくてもよいから)
         // 0 <= ωT < pi/2 の時 cos ωT != 0
-        const fs = 48000;
+        // const fs = 48000;
         const decay = 0.99;
 
         const alpha = - math.log(decay);
@@ -39,8 +39,13 @@ class Transfer{
                 // _tanh_k 2 は -j/ω を掛ける 
                 // (a+bj)*(-j/ω) = b/ω -ja/ω
                 const omega = (d_omega * i);
-                this._tanh_k_2_re[freq_num*k + i] = math.im(val) / omega;
-                this._tanh_k_2_im[freq_num*k + i] = - math.re(val) / omega;
+                if (omega == 0){
+                    this._tanh_k_2_re[freq_num*k + i] = Infinity;
+                    this._tanh_k_2_im[freq_num*k + i] = Infinity;
+                } else{
+                    this._tanh_k_2_re[freq_num*k + i] = math.im(val) / omega;
+                    this._tanh_k_2_im[freq_num*k + i] = - math.re(val) / omega;
+                }
             }
         }
         this.freq_num = freq_num;
@@ -142,7 +147,7 @@ class Transfer{
         )
         return this.chart;
     }
-    update_chart(area, rg, rl){
+    update_chart(area, rg){
         const gain = this.get_tract_gain(area, rg);
         this.chart.data.datasets[0].data = gain;
         this.chart.update();

@@ -12,10 +12,10 @@ class MyAudioWorklet extends AudioWorkletProcessor {
             2.25, 2.25
         ];
         const rg = -0.75;
-        const rl = -0.85;
+        // const rl = -0.85;
         const f0 = 120;
         const Rd = 0.6;
-        this.audio = main(area, rg, rl, f0, Rd);
+        this.audio = main(area, rg, f0, Rd);
         // KL_model.js の main
         // ややこしいので名前を変えてもいい
 
@@ -23,10 +23,10 @@ class MyAudioWorklet extends AudioWorkletProcessor {
             const data = event.data;
             const area = data.area;
             const rg = data.rg;
-            const rl = data.rl;
+            // const rl = data.rl;
             const f0 = data.f0;
             const Rd = data.Rd;
-            this.audio.update_parameters(area, rg, rl, f0, Rd);
+            this.audio.update_parameters(area, rg, f0, Rd);
         };
 
     }

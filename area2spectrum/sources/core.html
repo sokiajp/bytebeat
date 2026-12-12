@@ -7,7 +7,7 @@
 
   <body>
     <p>core</p>
-    <p>入力パラメータ: f0, Rd(間接的にTa,Tp,Te), area(間接的にarea_lipによるradiationのfc), rg , rl, area length</p>
+    <p>入力パラメータ: f0, Rd(間接的にTa,Tp,Te), area(間接的にarea_lipによるradiationのfc), rg , area length</p>
     <p>T, decay</p>
     <p>出力音声の振幅を入力パラメータとして追加してもいい</p>
     <button id="start">再生</button>
@@ -21,10 +21,10 @@
       <input id="rg_slider" type="range" min="-1" max="-0.5" step="0.01" value="-0.75">
       <input id="rg_number" type="number">
     </div>
-    <div> rl: 
+    <!-- <div> rl: 
       <input id="rl_slider" type="range" min="-1" max="-0.5" step="0.01" value="-0.85">
       <input id="rl_number" type="number">
-    </div>    
+    </div>     -->
     <!-- <canvas id="u_out_spectrum" style="width:500px"></canvas> -->
 
     <canvas id="waveform" style="width:500px"></canvas>
@@ -62,7 +62,7 @@
       
       const f0_slider = new Slider("f0");
       const rg_slider = new Slider("rg");
-      const rl_slider = new Slider("rl");
+      // const rl_slider = new Slider("rl");
       const area_num_slider = new Slider("area_num");
       // const T_inv_slider = new Slider("T_inv");
       // tract_length = 
@@ -82,9 +82,9 @@
 
       // transfer function
       const rg = rg_slider.value;
-      const rl = rl_slider.value;
+      // const rl = rl_slider.value;
       const transfer_smooth = new Transfer(f_max / 2 / 10);
-      const gain = transfer_smooth.get_tract_gain(area, rg, rl);
+      const gain = transfer_smooth.get_tract_gain(area, rg);
       transfer_smooth.draw_chart(gain);
 
       // radiation
@@ -106,8 +106,8 @@
           onDrag: (event, datasetIndex, index, value)=>{
             const area = area_graph.data.datasets[datasetIndex].data;    
             const rg = rg_slider.value;
-            const rl = rl_slider.value;
-            transfer_smooth.update_chart(area, rg, rl);
+            // const rl = rl_slider.value;
+            transfer_smooth.update_chart(area, rg);
             // if (index == area.length - 1){
             //   draw_radiation.update(area);
             // }
@@ -119,16 +119,16 @@ update_u_out();
 
       rg_slider.set_callback((rg)=>{
         const area = area_graph.data.datasets[0].data;
-        const rl = rl_slider.value;
-        transfer_smooth.update_chart(area, rg, rl);
+        // const rl = rl_slider.value;
+        transfer_smooth.update_chart(area, rg);
 update_u_out();
       })
-      rl_slider.set_callback((rl)=>{
-        const area = area_graph.data.datasets[0].data;
-        const rg = rg_slider.value;
-        transfer_smooth.update_chart(area, rg, rl);
-update_u_out();
-      })
+//       rl_slider.set_callback((rl)=>{
+//         const area = area_graph.data.datasets[0].data;
+//         const rg = rg_slider.value;
+//         transfer_smooth.update_chart(area, rg);
+// update_u_out();
+//       })
 
       const tract_length_element = document.getElementById("tract_length");
 
@@ -143,8 +143,8 @@ update_u_out();
         area_graph.update();
         // tract filter
         const rg = rg_slider.value;
-        const rl = rl_slider.value;
-        transfer_smooth.update_chart(initial_area, rg, rl);
+        // const rl = rl_slider.value;
+        transfer_smooth.update_chart(initial_area, rg);
         // radiation
         // draw_radiation.update(initial_area);
         // tract length
@@ -162,20 +162,20 @@ update_u_out();
       const display_u_glot = new DisplayUGlot();
       display_u_glot.display_charts(Rd);
 
-      let fn = [];
+      // let fn = [];
       let transfer_harmonics;
       // let radiation_harmonics;
 
 // 二重で書いてる
 const f0 = f0_slider.value;
-fn = Array.from({length: f_max/f0}, (_, i) => i * f0);
+// fn = Array.from({length: f_max/f0}, (_, i) => i * f0);
 transfer_harmonics = new Transfer(f_max/f0, f_max);        
 // radiation_harmonics = new DrawRadiation(f_max/f0);
 
 
       f0_slider.set_callback((f0)=>{
         const N = Math.floor(f_max/f0);
-        fn = Array.from({length: N}, (_, i) => i * f0);
+        // fn = Array.from({length: N}, (_, i) => i * f0);
         transfer_harmonics = new Transfer(N, f_max);
         // radiation_harmonics = new DrawRadiation(N);
 update_u_out();
@@ -189,11 +189,11 @@ const play_audio = new PlayAudio();
         const f0 = f0_slider.value;
         const area = area_graph.data.datasets[0].data;
         const rg = rg_slider.value;
-        const rl = rl_slider.value;
+        // const rl = rl_slider.value;
         const N = Math.floor(f_max/f0);
         let u_out_ideal = Array(N);
 
-        const harmonics_gain = transfer_harmonics.get_tract_gain(area, rg, rl);
+        const harmonics_gain = transfer_harmonics.get_tract_gain(area, rg);
 
         // radiation_harmonics.setup(area);
         // const radiation_harmonics_level = radiation_harmonics.radiation_level;
@@ -211,7 +211,7 @@ const play_audio = new PlayAudio();
         u_out_ideal = u_out_ideal.map((val, i) => {return {x:i*f0, y:val+correction}});
         // play_audio(u_out_ideal);
         play_audio.update_ideal_spectrum(u_out_ideal);
-        play_audio.update_audio_parameters(area, rg, rl, f0, Rd_slider.value);
+        play_audio.update_audio_parameters(area, rg, f0, Rd_slider.value);
       }
 
 

@@ -23,7 +23,7 @@
                 // ~ 0.6133 ka
         // Z_rad ~ (ρc/S) ( 0.5(ka)^2 + i 0.6133 ka)
 
-import {get_line_chart} from "./Mychart.js"
+import {get_line_chart} from "../Mychart.js"
 
 class DrawRadiation{
     constructor(N=1000, fs=48000){

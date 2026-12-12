@@ -358,7 +358,7 @@ class FlexibleTract {
 // パラメータ:area, rg, rl, f0, Rd 
 // area_length のリアルタイム反映は後で実装
 // tract での uR uLを保持する
-function main(area, rg, rl, f0, Rd){
+function main(area, rg, f0, Rd){
     const fs = 48000;
 
     const glot = new Glottis(fs);
@@ -368,7 +368,7 @@ function main(area, rg, rl, f0, Rd){
 
     let current_f0 = f0;
 
-    function update_parameters(area, rg, rl, f0, Rd){
+    function update_parameters(area, rg, f0, Rd){
         const LF_param = glot.get_LF_param(Rd);
         glot.setup(LF_param);
 
@@ -382,7 +382,7 @@ function main(area, rg, rl, f0, Rd){
         current_f0 = f0;
     }
 
-    update_parameters(area, rg, rl, f0, Rd);
+    update_parameters(area, rg, f0, Rd);
 
     return {
         update_parameters,

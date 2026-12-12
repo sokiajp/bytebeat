@@ -90,11 +90,11 @@ class PlayAudio{
             }
         });
     }
-    update_audio_parameters(area, rg, rl, f0, Rd){
+    update_audio_parameters(area, rg, f0, Rd){
         this.parameters = {
             area: area,
             rg: rg,
-            rl: rl,
+            // rl: rl,
             f0: f0,
             Rd: Rd
         }
