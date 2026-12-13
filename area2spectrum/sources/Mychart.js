@@ -20,7 +20,7 @@ export function get_line_chart(x, y, chart_id, title, x_range=null, y_range=null
         },
         options: {
             animation: false,
-            responsive: false,
+            // maintainAspectRatio: false,
             plugins: {dragData: false}
         }
     });
