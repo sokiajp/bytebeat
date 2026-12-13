@@ -22,10 +22,19 @@ class Glottis {
         return [Ta, Tp, Te]
     }
 
-    setup([Ta, Tp, Te], wave_length=48000){
-        this.wave_length = wave_length;
-        const N = wave_length;
+    get_E0(alpha, Te, omega){
+        return -1 / (Math.exp(alpha * Te) * Math.sin(omega*Te));
+        // return -1 / (_sin * Math.exp(_alpha * Te));
+    }
+    get_u1(alpha, time, omega, Te){        
+        const _E0 = this.get_E0(alpha, Te, omega);
+        return _E0 / (alpha ** 2 + omega ** 2) * ( Math.exp(alpha * time) * (alpha * Math.sin(omega * time) - omega * Math.cos(omega * time)) + omega);
+    }
+    get_u2(alpha, time, Te, shift, epsilon, delta, omega){
+        return this.get_u1(alpha, Te, omega, Te) + ( shift * (time - Te) + (1 - shift) / (epsilon * delta) * (Math.exp(- epsilon * (time - Te)) - 1) ) / delta;
+    }
 
+    set_waveform_parameter([Ta, Tp, Te]){
         // 可変パラメータ設定
         // let Ta, Tp, Te;
         // [Ta, Tp, Te] = this.get_LF_param(0.6);
@@ -42,28 +51,38 @@ class Glottis {
             // Delta = (1 - shift) / |Ee|
         let omega = Math.PI/Tp;
             // E0 の関数 -> u1 の決定 -> alpha の決定 -> E0 の決定 -> u の決定　という順
-        function get_E0(_alpha){
-            return -1 / (Math.exp(_alpha * Te) * Math.sin(omega*Te));
-            // return -1 / (_sin * Math.exp(_alpha * Te));
-        }
-        function get_u1(_alpha, time){
-            const _E0 = get_E0(_alpha);
-            return _E0 / (_alpha ** 2 + omega ** 2) * ( Math.exp(_alpha * time) 
-                    * (_alpha * Math.sin(omega * time) - omega * Math.cos(omega * time)) + omega);
-        }
-        function get_u2(_alpha, time){
-            return get_u1(_alpha, Te) + ( shift * (time - Te) + (1 - shift) / (epsilon * delta) * (Math.exp(- epsilon * (time - Te)) - 1) ) / delta;
-        }
-        // newton
+
+        // newton 法でalphaを求める
         let alpha_cand = 1/Te; // E0 e^((Te/Te)t) sin(ωt) くらいという粗い近似でスタートする
         let iteration = 5; // α0 = 0 からスタートすると 理想値が α=8.7 くらいの時 5回以上で精度がよくなる 
         for (let i=0; i<iteration; i++){
             let h = 0.001;
-            let f = get_u2(alpha_cand, 1); // f(alpha): integral_0^1(du/dt(alpha))dt
-            let f_diff = ( get_u2(alpha_cand + h, 1) - get_u2(alpha_cand - h, 1) ) / (2 * h); // f'(alpha) = (f(alpha+h) - f(alpha-h)) / (2h)
+            let f = this.get_u2(alpha_cand, 1, Te, shift, epsilon, delta, omega); 
+                // f(alpha): integral_0^1(du/dt(alpha))dt
+            let f_diff = ( 
+                this.get_u2(alpha_cand + h, 1, Te, shift, epsilon, delta, omega) 
+                - this.get_u2(alpha_cand - h, 1, Te, shift, epsilon, delta, omega) 
+            ) / (2 * h); 
+                // f'(alpha) = (f(alpha+h) - f(alpha-h)) / (2h)
             alpha_cand = alpha_cand - f / f_diff;
         }
         let alpha = alpha_cand;
+
+        // get_spectrum_analytically で使う
+        this.epsilon = epsilon;
+        this.shift = shift;
+        this.delta = delta;
+        this.omega = omega;
+        this.alpha = alpha;
+        this.Te = Te;
+        this.E0 = this.get_E0(alpha, Te, omega);
+        this.u_Te = this.get_u1(alpha, Te, omega, Te);
+    }
+
+    setup([Ta, Tp, Te], wave_length=48000){
+        this.set_waveform_parameter([Ta, Tp, Te]);
+        this.wave_length = wave_length;
+        const N = wave_length;
     
         // 固定長で t=0~1 で正規化した u_in_normalized を作成
         let u_in_normalized = new Array(wave_length);
@@ -72,30 +91,32 @@ class Glottis {
         for (let i=0; i<N; i++){
             let time = i / N;
             if (time < Te){
-                u_in_normalized[i] = get_u1(alpha, time);
+                u_in_normalized[i] = this.get_u1(this.alpha, time, this.omega, this.Te);
                 // integral E0 * Math.exp(alpha*t) * Math.sin(omega * t);
             }else{
-                u_in_normalized[i] = get_u2(alpha, time);
+                u_in_normalized[i] = this.get_u2(this.alpha, time, this.Te, this.shift, this.epsilon, this.delta, this.omega);
                 // inteftal (-Math.exp(-epsilon * (t-Te)) + shift)/Delta;
             }
         }
         
-        
-       let data = u_in_normalized;
-        // 音圧レベル実効値(二乗平均平方根)を一定にする
-            // 直流成分との偏差を二乗する
-            // 出力波形で直流成分の除去をするとクリップ音が鳴るので実装しない
-        const sum = data.reduce((acc, cur) => acc + cur, 0);
-        const average =  sum / data.length;
-        data = data.map((n) => n - average);
- 
-        const targetRMS = 0.3;
-        const RMS = Math.sqrt(
-            data.reduce((acc, cur) => acc + cur ** 2, 0) / data.length
-        );
-        const gain = targetRMS / RMS;
-        // u_in_normalized = data.map(x => x * gain);
-        u_in_normalized = u_in_normalized.map(x => x * gain);
+        const NORMALIZE = false;
+        if (NORMALIZE){
+            let data = u_in_normalized;
+            // 音圧レベル実効値(二乗平均平方根)を一定にする
+                // 直流成分との偏差を二乗する
+                // 出力波形で直流成分の除去をするとクリップ音が鳴るので実装しない
+            const sum = data.reduce((acc, cur) => acc + cur, 0);
+            const average =  sum / data.length;
+            data = data.map((n) => n - average);
+    
+            const targetRMS = 0.3;
+            const RMS = Math.sqrt(
+                data.reduce((acc, cur) => acc + cur ** 2, 0) / data.length
+            );
+            const gain = targetRMS / RMS;
+            // u_in_normalized = data.map(x => x * gain);
+            u_in_normalized = u_in_normalized.map(x => x * gain);
+        }
 
         this.u_in_normalized = u_in_normalized;
     }
