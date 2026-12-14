@@ -1,4 +1,5 @@
-import { Glottis } from "./KL_model.js";
+import { Glottis } from "./KL_model.js"
+import { Transfer } from "./transfer.js"
 import { get_line_chart } from "./Mychart.js"
 import { create, all } from "https://esm.sh/mathjs";
 const math = create(all);
@@ -8,14 +9,14 @@ class GlotSpectrum {
         this.glot = new Glottis();
     }
 
-    get_spectrum_analytically(tensness, N) {
+    draw(tensness, N) {
         // const N = 100;
         const harmonics = [...Array(N).keys()];
-        const outputs = this.calcFourier(tensness, N);
+        const outputs = this.get_spectrum_analytically(tensness, N);
         this.test_chart = get_line_chart(harmonics, outputs, "test");
     }
     // calcFourier(omega, E0, alpha, omega_g, Te, epsilon, delta, s, u1_Te) {
-    calcFourier(tenseness, N) {
+    get_spectrum_analytically(tenseness, N) {
         const glot = this.glot;
         const LF_param = glot.get_LF_param(tenseness);
         glot.set_waveform_parameter(LF_param);
@@ -124,9 +125,36 @@ class GlotSpectrum {
 }
 
 function main() {
+
+    const area = [
+        0.36, 0.36, 0.36, 1.21, 1.21,
+        0.39, 0.34, 0.4, 0.59, 0.95,
+        1.52, 2.29, 3.23, 4.2, 5.05,
+        5.63, 5.82, 5.59, 4.78, 2.25,
+        2.25, 2.25
+    ];
+    const rg = -0.75;
+    const f0 = 150;
     const Rd = 0.6;
+
+    const fs = 48000;
+    const f_max = fs/4;
+    const N = Math.floor(f_max / f0);
+    let u_out_ideal = Array(N);
+    const transfer_harmonics = new Transfer(N, f_max);
+    const harmonics_gain = transfer_harmonics.get_tract_gain(area, rg);
+
+    // radiation_harmonics.setup(area);
+    // const radiation_harmonics_level = radiation_harmonics.radiation_level;
+
     const gl = new GlotSpectrum();
-    gl.get_spectrum_analytically(Rd, 100);
+    const ug = gl.get_spectrum_analytically(Rd, N);
+
+    for (let i = 0; i < N; i++) {
+        u_out_ideal[i] = ug[i] + harmonics_gain[i];
+    }
+    const harmonics = [...Array(N).keys()];
+    const test_chart = get_line_chart(harmonics, u_out_ideal, "test");
 }
 
 export {main}
