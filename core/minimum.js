@@ -123,7 +123,28 @@ class GlotSpectrum {
         return outputs;
     }
 }
+function get_u_out_spec(area, rg, Rd, f0) {
+    const fs = 48000;
+    const f_max = fs/4;
+    const N = Math.floor(f_max / f0);
+    let u_out_ideal = Array(N);
+    const tract = new Transfer(N, f_max);
+    const tract_gain = tract.get_tract_gain(area, rg);
 
+    // radiation_harmonics.setup(area);
+    // const radiation_harmonics_level = radiation_harmonics.radiation_level;
+
+    const gl = new GlotSpectrum();
+    const ug = gl.get_spectrum_analytically(Rd, N);
+
+    const freq = [];
+    const df = f_max / N;
+    for (let i=0; i<N; i++){
+        freq.push(i * df);
+    }
+
+    return [freq, ug.map((val, i) => val + tract_gain[i])];
+}
 function main() {
 
     const area = [
@@ -137,24 +158,9 @@ function main() {
     const f0 = 150;
     const Rd = 0.6;
 
-    const fs = 48000;
-    const f_max = fs/4;
-    const N = Math.floor(f_max / f0);
-    let u_out_ideal = Array(N);
-    const transfer_harmonics = new Transfer(N, f_max);
-    const harmonics_gain = transfer_harmonics.get_tract_gain(area, rg);
+    const [freq, u_out_spec] = get_u_out_spec(area, rg, Rd, f0)
 
-    // radiation_harmonics.setup(area);
-    // const radiation_harmonics_level = radiation_harmonics.radiation_level;
-
-    const gl = new GlotSpectrum();
-    const ug = gl.get_spectrum_analytically(Rd, N);
-
-    for (let i = 0; i < N; i++) {
-        u_out_ideal[i] = ug[i] + harmonics_gain[i];
-    }
-    const harmonics = [...Array(N).keys()];
-    const test_chart = get_line_chart(harmonics, u_out_ideal, "test");
+    const test_chart = get_line_chart(freq, u_out_spec, "test");
 }
 
 export {main}

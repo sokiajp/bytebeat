@@ -5,10 +5,15 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "type": "editor-browser",
+            "type": "chrome",
             "request": "launch",
-            "name": "Open index_debug.html",
-            "url": "file:///c%3A/Users/szk/Documents/Scripts/javascript/bytebeat/area2spectrum/debug/index_debug.html"
+            "name": "Launch Chrome against localhost",
+            "url": "http://127.0.0.1:5500/optimize/optimize.html",
+            "webRoot": "${workspaceFolder}",
+            "resolveSourceMapLocations": [
+                "${workspaceFolder}/**",
+                "!**/node_modules/**"
+            ], // source map の警告を消す
         }
     ]
 }
