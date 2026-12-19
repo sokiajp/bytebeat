@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+  </head>
+  <body>
+  <canvas id="chart_u_out" style="width:500px"></canvas>
+  <canvas id="chart_area" style="width:500px"></canvas>
+  <canvas id="chart_area_opt" style="width:500px"></canvas>
+  <canvas id="chart_RMS" style="width:500px"></canvas>
+    <script type="module">
+      console.clear();
+      // import {main} from "./minimum.js"
+      import {main, measure_main} from "./optimize.js"
+      // main();
+      measure_main();
+
+    </script>
+  </body>
+</html>

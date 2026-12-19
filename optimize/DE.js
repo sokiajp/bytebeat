@@ -3,7 +3,7 @@
 
 function differentialEvolution(f, bounds, options = {}) {
     const {
-        populationSize = 50,
+        agentSize = 50,
         F = 0.8,
         CR = 0.9,
         maxGenerations = 100,
@@ -20,54 +20,48 @@ function differentialEvolution(f, bounds, options = {}) {
     }
 
     // 初期集団
-    let population = Array.from(
-        { length: populationSize },
+    let agent = Array.from(
+        { length: agentSize },
         randomIndividual
     );
-        // population: [[x_1,y_1], ..., [x_populationSize, y_populationSize]]
+        // agent: agentSize x parameter
 
-// const list = [10,20];
-// const obj = {0:10, 1:20};
-// console.log(
-//     list, 
-// );
-
-    let scores = population.map(f);
+    let scores = agent.map(f);
         // ex. f: ([x, y]) => (x-2)**2 + (y-3)**2;
 
     let bestIndex = scores.indexOf(Math.min(...scores));
-    let best = [...population[bestIndex]]; // 値渡し ()
+    let best = [...agent[bestIndex]]; // 値渡し 
     let bestScore = scores[bestIndex];
 
     // 世代交代
     for (let generation = 0; generation < maxGenerations; generation++) {
 
-        for (let i = 0; i < populationSize; i++) {
-
+        for (let i = 0; i < agentSize; i++) {
             // 異なる3個体を選択（i自身を除く）
             const indices = [];
-
             while (indices.length < 3) {
-                const r = Math.floor(Math.random() * populationSize);
-
+                const r = Math.floor(Math.random() * agentSize);
                 if (r !== i && !indices.includes(r)) {
+                    // i 自身でない かつ 既に選んでない 
                     indices.push(r);
                 }
             }
-
             const [r1, r2, r3] = indices;
 
             // 変異
-            const mutant = bounds.map(([min, max], j) =>
-                population[r1][j] +
-                F * (population[r2][j] - population[r3][j])
-            );
+                // 各パラメータで差分による変異種(mutant)を作成
+            const mutant = [];
+            for (let j=0; j<dimention; j++){
+                mutant[j] = agent[r1][j] + F * (agent[r2][j] - agent[r3][j]);
+            }
 
             // 交叉
-            const jRand = Math.floor(Math.random() * dimention);
-
-            const trial = population[i].map((x, j) => {
-                if (Math.random() < CR || j === jRand) {
+                // i番目のagentに対し、
+                // 各パラメータにおいて、確率CRで(ただし最低1つを保証)
+                // mutantのパラメータに置き換える
+            const j_rand = Math.floor(Math.random() * dimention);
+            const trial_agent = agent[i].map((x, j) => {
+                if (Math.random() < CR || j === j_rand) {
                     return Math.max(
                         bounds[j][0],
                         Math.min(bounds[j][1], mutant[j])
@@ -77,14 +71,13 @@ function differentialEvolution(f, bounds, options = {}) {
             });
 
             // 選択
-            const trialScore = f(trial);
-
+            const trialScore = f(trial_agent);
             if (trialScore < scores[i]) {
-                population[i] = trial;
+                agent[i] = trial_agent;
                 scores[i] = trialScore;
 
                 if (trialScore < bestScore) {
-                    best = [...trial];
+                    best = [...trial_agent];
                     bestScore = trialScore;
                 }
             }
@@ -102,9 +95,11 @@ function differentialEvolution(f, bounds, options = {}) {
 
 export function main(){
     const f = ([x, y]) => (x-2)**2 + (y-3)**2;
+
     const bounds = [[-10, 10],[-10, 10]];
+        // bounds: parameter x [min, max]
     const options = {
-            populationSize: 30,
+            agentSize: 30,
             F: 0.8,
             CR: 0.9,
             maxGenerations: 1000

@@ -9,10 +9,11 @@ function model(x, a) {
         y += a[j]* x**j; // ok
         // y += a[j] * Math.sin(x * (j+1)); // ok
     }
-    return y**2/(1+Math.sqrt(math.abs(y))); // ok
+    // return a[0]*Math.exp(a[1]*x);
+    // return y**2/(1+Math.sqrt(math.abs(y))); // ok
     // return Math.sqrt(math.abs(y)) / (1+y); // たまに合うが大体発散する
     // return y**2; // ok
-    // return Math.sin(y); // そこそこ
+    return Math.sin(y); // NG
     // return 1 / (2+Math.sin(y)); // NG
     // return y; // ok
 }
@@ -87,16 +88,21 @@ console.log("iter:",iter, ", delta_norm:", delta_norm);
 
 export function main(){
     // const x = [-2, -1, 0, 1, 2, 3];
-    const x = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15];
+    // const x = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15];
+const x = [];
+for (let _x = 0; _x <= 2; _x += 0.1) {
+    x.push(_x);
+}
     // const x = [0,1,2,3,4];
-const a = Array.from({length:5}, ()=>Math.random()*10-5);
-    // const a = [1,2,3,4,5]
-    // const a = [1,2]
-    const y = x.map( v => model(v, a));
-
+// const a = Array.from({length:2}, ()=>Math.random()*10-5);
+    const a = [1,2,3,4,5]
+    // const a = [2,3]
     // const a0 = Array(a.length).fill(0);
 const a0 = Array.from({length:5}, ()=>Math.random()*5);
 // console.log("a0:",a0);
+
+    const y = x.map( v => model(v, a));
+
     const N = 100;
     const tol = 1e-4;
     const result = gaussNewton(x, y, a0, N, tol);
